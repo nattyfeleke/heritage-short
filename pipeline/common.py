@@ -78,8 +78,9 @@ def validate_storyboard(data: dict) -> list[str]:
     return errors
 
 
-def load_storyboard(path: Path = STORYBOARD) -> dict:
+def load_storyboard(path: Path | None = None) -> dict:
     """Load and validate storyboard.json. Exits loudly on any error."""
+    path = path or STORYBOARD  # resolved at call time
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:

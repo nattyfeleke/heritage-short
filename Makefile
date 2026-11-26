@@ -10,7 +10,7 @@ endif
 
 STAGES := narration keyframes shots music assemble
 
-.PHONY: setup smoke validate $(STAGES) shots-export shots-import music-import radio report film clean-cache
+.PHONY: setup smoke validate $(STAGES) shots-export shots-import music-import radio report fonts keyframes-soft film clean-cache
 
 setup: .venv/.installed
 
@@ -56,14 +56,29 @@ shots-import: validate
 	@test -n "$(ZIP)" || (echo "usage: make shots-import ZIP=path/to/wan22_clips.zip" && exit 1)
 	$(PY) pipeline/shots.py import "$(ZIP)"
 
-# assemble falls back to Ken Burns for any missing clip, so it doesn't need shots.
-assemble: narration keyframes music
+FONTS_URL := https://raw.githubusercontent.com/google/fonts/main/ofl
+FONTS := assets/fonts/NotoSansEthiopic.ttf assets/fonts/NotoSans.ttf
+
+# Fonts are committed (OFL); this only re-downloads them if they're missing.
+fonts: $(FONTS)
+assets/fonts/NotoSansEthiopic.ttf:
+	curl -fsSL -o $@ "$(FONTS_URL)/notosansethiopic/NotoSansEthiopic%5Bwdth%2Cwght%5D.ttf"
+assets/fonts/NotoSans.ttf:
+	curl -fsSL -o $@ "$(FONTS_URL)/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf"
+
+# Final films from whatever exists: Wan clip > Ken Burns keyframe > placeholder card;
+# music only if chosen. Cached: only rebuilds what changed.
+assemble: validate fonts
 	$(PY) pipeline/assemble.py
 
-# Missing video never blocks the film: a failed shots run is ignored (leading '-').
-film: narration keyframes music
-	-$(MAKE) shots
-	$(MAKE) assemble
+# Every stage in order (serial make builds prerequisites left to right). Keyframes may fail
+# (e.g. Cloudflare daily quota): that never blocks the film, assemble uses placeholders.
+# Narration failing does stop it. No recursive $(MAKE), so it works with any make on Windows.
+film: setup fonts validate narration keyframes-soft shots music assemble
+	@echo "Film: outputs/final/film_9x16.mp4 + film_16x9.mp4"
+
+keyframes-soft: validate
+	-$(PY) pipeline/keyframes.py
 
 # Per-stage summary of runs.jsonl (calls, cache hits, failures, latency)
 report: setup

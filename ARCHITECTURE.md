@@ -16,6 +16,14 @@ storyboard.json ──validate──► narration ──► radio (radio_cut.mp4
 - **Log:** every model call appends one line to `runs.jsonl` (`common.run_model`). Local image/video work (crops, ffmpeg) is not a model call and is not logged. `pipeline/report_runs.py` summarises it.
 - **Retries:** 3 attempts with exponential backoff on 429/5xx/timeouts, honouring `Retry-After` / Gemini `retryDelay`. A Cloudflare daily-quota error (code 4006) stops the stage instead.
 
+## Assemble
+
+- Per shot: Wan clip (slowed ≤1.5×, then last frame held) → else Ken Burns on the keyframe → else a labelled placeholder card, so `make film` always produces a film. Durations come from `narration.shot_timings` (extended to fit narration).
+- Crossfades (0.4 s) use offsets equal to each shot's start time; every segment is rendered 0.4 s longer, so the overlap never shifts narration sync.
+- Audio: narration + chosen music ducked with `sidechaincompress` (≈7–8 dB under speech), two-pass `loudnorm` to −14 LUFS / −1.5 dBTP, shared by both formats.
+- Subtitles: `film.en.srt` is the deliverable; burned in from an ASS file built from the same cues with PlayRes = frame size, so font size and safe margins are exact pixels per format.
+- Caching: segments, mix and end cards are named by input hash; each final film has a stamp with the hash of everything in it. No change → ~5 s no-op.
+
 ## Shots: rendered off-machine on Kaggle
 
 There's no local GPU, so the shots stage is a round trip (`docs/kaggle.md`): `shots.py export` writes `shots_job.json` + a keyframes zip → `notebooks/wan22_shots.ipynb` renders on Kaggle 2× T4 → `shots.py import <zip>` files the clips under their cache names and appends the notebook's `manifest.jsonl` to `runs.jsonl`.

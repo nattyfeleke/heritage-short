@@ -80,3 +80,11 @@ every distinct error in `runs.jsonl` with counts.
 - **Error:** `make: command not found`
 - **What I tried:** Found GnuWin32 make at `C:\Program Files (x86)\GnuWin32\bin\make.exe`; it runs the Makefile as written.
 - **Fix / workaround:** Add that folder to PATH, or call it by full path.
+
+## F-009: End card rendered wrong glyphs (ffmpeg drawtext + long font path)
+
+- **Date / stage:** 2026-11-26 17:30 (UTC), assemble (end card)
+- **What broke:** Amharic on the end card showed as empty boxes and the English as Ethiopic-looking glyphs.
+- **Error:** None from ffmpeg: it rendered silently with the wrong glyph mapping.
+- **What I tried:** Checked the text file (valid UTF-8) and that the font covers both scripts (Noto Sans Ethiopic includes Latin). Rendered the same font with drawtext, harfbuzz shaping on and off: both correct. Rendered via the 12-level relative path `../../…/assets/fonts/NotoSansEthiopic.ttf`: broken; same file via a short local path: correct.
+- **Fix / workaround:** `assemble.py` copies the fonts to `outputs/assemble/fonts/` and filters reference them with short relative paths (`../fonts`, `../../fonts`). Relative because `C:` can't appear in a filtergraph (`:` is a separator).
