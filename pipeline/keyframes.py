@@ -216,7 +216,7 @@ def main(argv: list[str]) -> int:
     check_characters(board)
     cfg = settings()
 
-    refs_only = argv == ["refs"]
+    refs_only = argv in (["refs"], ["ref"])
     only = None if refs_only else (set(argv) or None)
     ids = {s["id"] for s in board["shots"]}
     if only and only - ids:

@@ -24,7 +24,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-import requests
+try:
+    import jsonschema  # noqa: F401  (used in validate_storyboard)
+    import requests
+except ImportError as _exc:  # run with a Python that lacks the project deps
+    sys.exit(
+        f"{_exc}. You're running {sys.executable} (Python {sys.version.split()[0]}).\n"
+        "Use the project venv: `make setup` once, then `.venv/Scripts/python.exe pipeline/<stage>.py` "
+        "(or `source .venv/Scripts/activate`, or the make targets)."
+    )
 
 ROOT = Path(__file__).resolve().parent.parent
 STORYBOARD = ROOT / "storyboard.json"
