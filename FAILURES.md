@@ -88,3 +88,11 @@ every distinct error in `runs.jsonl` with counts.
 - **Error:** None from ffmpeg: it rendered silently with the wrong glyph mapping.
 - **What I tried:** Checked the text file (valid UTF-8) and that the font covers both scripts (Noto Sans Ethiopic includes Latin). Rendered the same font with drawtext, harfbuzz shaping on and off: both correct. Rendered via the 12-level relative path `../../…/assets/fonts/NotoSansEthiopic.ttf`: broken; same file via a short local path: correct.
 - **Fix / workaround:** `assemble.py` copies the fonts to `outputs/assemble/fonts/` and filters reference them with short relative paths (`../fonts`, `../../fonts`). Relative because `C:` can't appear in a filtergraph (`:` is a separator).
+
+## F-010: Clean-clone `make film` stopped by the Gemini TTS daily cap
+
+- **Date / stage:** 2026-11-26 15:15 (UTC), narration (clean clone in /tmp/cleantest)
+- **What broke:** First `make film` from a clean clone: 3 clips generated, then every call failed; the second run also failed. Two short DNS outages in between (`getaddrinfo failed`) made it look like a network problem.
+- **Error:** `HTTP 429 … You exceeded your current quota` (truncated in the log). A direct request showed the real quota: `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, **limit 10**, `retryDelay: 60033s` (~16.7 h).
+- **What I tried:** Checked connectivity (back up), re-ran: same 429s. The pipeline treated it as a per-minute limit: waited 60 s and retried every shot (~20 pointless calls).
+- **Fix / workaround:** `common.py` now treats Gemini *PerDay* quotas (or any `retryDelay` > 10 min) like Cloudflare's daily cap (`QuotaExhausted`: no retries); `narration.py` stops at the first one and lists what's missing; the logged error now names the quota and limit. Network errors back off 10 s / 20 s instead of 2 s / 4 s. The film needs 11 TTS calls, so a fresh free-tier key needs two days (or billing); documented in README.

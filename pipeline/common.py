@@ -42,6 +42,7 @@ RUNS_LOG = ROOT / "runs.jsonl"
 
 MAX_ATTEMPTS = 3
 BACKOFF_BASE_S = 2.0
+NETWORK_BACKOFF_BASE_S = 10.0  # timeouts / DNS / dropped connections: 10 s, then 20 s
 DEFAULT_TIMEOUT_S = 120
 
 
@@ -241,17 +242,21 @@ def _post(url: str, *, timeout: float, **kwargs: Any) -> requests.Response:
     try:
         resp = requests.post(url, timeout=timeout, **kwargs)
     except (requests.Timeout, requests.ConnectionError) as exc:
-        raise RetryableError(f"{type(exc).__name__}: {exc}") from exc
-    if resp.status_code == 429 and _is_daily_quota(resp.text):
-        raise QuotaExhausted(f"Daily quota exhausted (retrying won't help until it resets): "
-                         f"{resp.text[:300]}")
+        err = RetryableError(f"{type(exc).__name__}: {exc}")
+        err.network = True  # type: ignore[attr-defined]  # longer backoff: wait out a network blip
+        raise err from exc
+    # Retry-After header, or Gemini's "retryDelay": "37s" in the error body.
+    retry_after = resp.headers.get("Retry-After")
+    if not retry_after:
+        m = re.search(r'"retryDelay":\s*"(\d+(?:\.\d+)?)s"', resp.text)
+        retry_after = m.group(1) if m else None
+    if resp.status_code == 429 and _is_daily_quota(resp.text, retry_after):
+        wait = f"; resets in ~{float(retry_after) / 3600:.1f} h" if retry_after else ""
+        raise QuotaExhausted(f"HTTP 429: daily quota exhausted ({_quota_info(resp.text)}){wait}. "
+                             "Retrying won't help until it resets.")
     if resp.status_code == 429 or resp.status_code >= 500:
-        err = RetryableError(f"HTTP {resp.status_code}: {resp.text[:300]}")
-        # Retry-After header, or Gemini's "retryDelay": "37s" in the error body.
-        retry_after = resp.headers.get("Retry-After")
-        if not retry_after:
-            m = re.search(r'"retryDelay":\s*"(\d+(?:\.\d+)?)s"', resp.text)
-            retry_after = m.group(1) if m else None
+        info = _quota_info(resp.text)
+        err = RetryableError(f"HTTP {resp.status_code}: " + (info if info else resp.text[:300]))
         err.retry_after = retry_after  # type: ignore[attr-defined]
         raise err
     if resp.status_code >= 400:
@@ -259,9 +264,29 @@ def _post(url: str, *, timeout: float, **kwargs: Any) -> requests.Response:
     return resp
 
 
-def _is_daily_quota(body: str) -> bool:
-    """Cloudflare Workers AI daily neuron limit (error code 4006)."""
-    return '"code":4006' in body.replace(" ", "") or "daily free allocation" in body
+def _is_daily_quota(body: str, retry_after: str | None = None) -> bool:
+    """A quota that resets daily, so retries within this run are pointless:
+    Cloudflare Workers AI neuron limit (code 4006), Gemini *PerDay* quotas, or any
+    429 that asks us to wait more than 10 minutes."""
+    if '"code":4006' in body.replace(" ", "") or "daily free allocation" in body:
+        return True
+    if re.search(r'"quotaId":\s*"[^"]*PerDay', body):
+        return True
+    try:
+        return retry_after is not None and float(retry_after) > 600
+    except ValueError:
+        return False
+
+
+def _quota_info(body: str) -> str:
+    """'quota GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit 10' from a Gemini 429
+    body (the message text alone doesn't say which quota), or the first message line."""
+    qid = re.search(r'"quotaId":\s*"([^"]+)"', body)
+    val = re.search(r'"quotaValue":\s*"?(\d+)', body)
+    if qid:
+        return f"quota {qid.group(1)}" + (f", limit {val.group(1)}" if val else "")
+    msg = re.search(r'"message":\s*"([^"\\]*)', body)
+    return msg.group(1)[:200] if msg else ""
 
 
 def _backoff_seconds(attempt: int, exc: Exception) -> float:
@@ -271,7 +296,8 @@ def _backoff_seconds(attempt: int, exc: Exception) -> float:
             return min(float(retry_after), 60.0)
         except ValueError:
             pass
-    return BACKOFF_BASE_S * (2 ** (attempt - 1)) + random.uniform(0, 0.5)
+    base = NETWORK_BACKOFF_BASE_S if getattr(exc, "network", False) else BACKOFF_BASE_S
+    return base * (2 ** (attempt - 1)) + random.uniform(0, 0.5)
 
 
 def run_model(

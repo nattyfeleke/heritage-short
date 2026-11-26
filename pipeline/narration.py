@@ -23,7 +23,7 @@ from pathlib import Path
 
 import common
 from common import (
-    cache_path, gemini_tts, load_env, load_storyboard, run_model, wav_duration,
+    QuotaExhausted, cache_path, gemini_tts, load_env, load_storyboard, run_model, wav_duration,
 )
 
 STAGE = "narration"
@@ -113,6 +113,16 @@ def generate(board: dict, voice: dict, only: set[str] | None = None) -> list[str
                 stage=STAGE, shot_id=shot["id"], model=voice["model"], params=inputs,
                 out_path=out,
             )
+        except QuotaExhausted as exc:
+            # Daily cap (Gemini free tier: 10 TTS requests/day/project): every remaining
+            # call would fail the same way, so stop; finished clips stay cached.
+            rest = [s["id"] for s in board["shots"]
+                    if (not only or s["id"] in only) and narration_path(s, voice)
+                    and not narration_path(s, voice).exists()]
+            print(f"[{shot['id']}] STOPPED: {exc}\n  not generated: {', '.join(rest)}. "
+                  "Re-run after the quota resets (or use a paid key).", file=sys.stderr)
+            failed += rest
+            break
         except Exception as exc:
             print(f"[{shot['id']}] FAILED: {exc}", file=sys.stderr)
             failed.append(shot["id"])

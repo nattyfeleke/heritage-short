@@ -14,7 +14,7 @@ storyboard.json ──validate──► narration ──► radio (radio_cut.mp4
 - **Contract:** `storyboard.json`, validated against `schema/storyboard.schema.json` before every stage. Stages never read each other's outputs through side files; they recompute cache paths from the storyboard (`narration.narration_path`, `narration.shot_timings`, `keyframes.keyframe_path`, `keyframes.landscape_path`).
 - **Cache:** `outputs/<stage>/<shot_id>-<hash8>.<ext>`, hash = sha256 of only the inputs that affect that output. Existing file → skipped, logged as `cache_hit: true`.
 - **Log:** every model call appends one line to `runs.jsonl` (`common.run_model`). Local image/video work (crops, ffmpeg) is not a model call and is not logged. `pipeline/report_runs.py` summarises it.
-- **Retries:** 3 attempts with exponential backoff on 429/5xx/timeouts, honouring `Retry-After` / Gemini `retryDelay`. A Cloudflare daily-quota error (code 4006) stops the stage instead.
+- **Retries:** 3 attempts with exponential backoff on 429/5xx (2 s, 4 s) and network errors (10 s, 20 s), honouring `Retry-After` / Gemini `retryDelay`. Daily quotas (Cloudflare code 4006, Gemini `*PerDay*`, or any wait > 10 min) stop the stage instead: retrying cannot help until the reset.
 
 ## Assemble
 
