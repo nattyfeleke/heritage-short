@@ -46,7 +46,7 @@ every distinct error in `runs.jsonl` with counts.
 - **Date / stage:** 2026-11-26 11:56 (UTC), narration (s04–s11)
 - **What broke:** 8 shots failed in one second.
 - **Error:** `HTTP 401: API key not valid. Please pass a valid API key.` (reason `ACCESS_TOKEN_TYPE_UNSUPPORTED`, lines 58–65).
-- **What I tried:**
+- **What I tried:** I was rotating the api key with different accounts
 - **Fix / workaround:** Calls succeeded again from 11:56:44. (Fill in what changed in `.env`.)
 
 ## F-005: Cloudflare daily free allocation used up

@@ -1,17 +1,20 @@
 """Stage: keyframes. Cloudflare Workers AI FLUX, one still per shot (9:16).
 
-1. Reference sheets: one per character (front full body + head-and-shoulders
-   portrait), from the character description + style_block, at the character's seed.
-   -> outputs/keyframes/ref_<character>-<hash8>.png
+1. Reference sheets: one front-facing portrait per character in storyboard.characters,
+   from the character description + style_block, at the character's seed.
+   -> outputs/refs/<character>-<hash8>.png
 2. Shot keyframes: framing + image_prompt + descriptions of the characters in the
-   shot + style_block, at a fixed seed, with those characters' reference sheets
-   attached as input images (FLUX.2 supports up to 4, each < 512x512).
+   shot + style_block, at the character's seed, with those characters' reference
+   portraits attached as input images (FLUX.2 supports up to 4, each < 512x512).
    -> outputs/keyframes/<shot_id>-<hash8>.png
+3. Contact sheet: reference portraits on top, all shots below, labelled.
+   -> outputs/keyframes/contact_sheet.jpg (rebuilt every run; missing shots shown grey)
 
 Seed per shot: shots[].seed if set, else the seed of the shot's first character,
 else a stable number derived from the shot id. Hash = everything sent to the model
-(prompt, seed, size, steps, model) plus the hashes of the attached reference sheets,
-so regenerating a sheet re-renders only the shots that use it.
+(prompt, seed, size, steps, model) plus the names (= hashes) of the attached reference
+portraits, so regenerating a portrait re-renders only the shots that use it.
+Every call (and every cache hit) is logged to runs.jsonl by common.run_model.
 
 With a model other than FLUX.2 (e.g. flux-1-schnell) there are no reference images,
 no seed/size control in the documented API: prompt + steps only.
@@ -19,6 +22,7 @@ no seed/size control in the documented API: prompt + steps only.
     python pipeline/keyframes.py            # refs, then all shots
     python pipeline/keyframes.py refs       # reference sheets only
     python pipeline/keyframes.py s03 s10    # refs (cached) + these shots
+    python pipeline/keyframes.py sheet      # rebuild contact_sheet.jpg only (no calls)
 """
 
 from __future__ import annotations
@@ -29,15 +33,16 @@ import os
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 import common
 from common import (
     cache_path, cloudflare_ai_url, cloudflare_headers, cloudflare_image, load_env,
-    load_storyboard, post_json, post_multipart, run_model,
+    QuotaExhausted, load_storyboard, post_json, post_multipart, run_model,
 )
 
 STAGE = "keyframes"
+REFS_DIR = "refs"  # outputs/refs/
 DEFAULT_MODEL = "@cf/black-forest-labs/flux-2-dev"
 MAX_REFS = 4
 REF_MAX_SIDE = 496  # FLUX.2 on Workers AI: input images must be smaller than 512x512
@@ -51,8 +56,8 @@ def settings() -> dict:
         # 704x1280 = 9:16 and matches Wan 2.2 TI2V-5B's 720p input size.
         "width": int(os.environ.get("KEYFRAME_WIDTH", 704)),
         "height": int(os.environ.get("KEYFRAME_HEIGHT", 1280)),
-        "ref_width": 1024,
-        "ref_height": 768,
+        "ref_width": 768,   # 3:4 portrait; uploaded downscaled to 372x496
+        "ref_height": 1024,
         "steps": int(os.environ.get("KEYFRAME_STEPS", 20 if "flux-2" in model else 4)),
     }
 
@@ -61,10 +66,10 @@ def settings() -> dict:
 
 def ref_prompt(character: dict, style_block: str) -> str:
     return (
-        f"character reference sheet of one person: {character['description']}. "
-        "Left: full body, standing, front view, neutral relaxed pose. "
-        "Right: head-and-shoulders portrait of the same person, facing camera. "
-        f"Plain light neutral background, even lighting, same outfit in both views. {style_block}"
+        f"character reference portrait of one person: {character['description']}. "
+        "Front-facing, looking straight at the camera, head and shoulders, centered, "
+        "neutral relaxed expression, plain light neutral background, soft even lighting. "
+        f"{style_block}"
     )
 
 
@@ -134,7 +139,7 @@ def ref_job(board: dict, c: dict, cfg: dict) -> dict:
     name = f"ref_{c['id']}"
     return {"name": name, "prompt": prompt, "seed": int(c["seed"]), "params": params,
             "width": cfg["ref_width"], "height": cfg["ref_height"], "refs": [],
-            "out": cache_path(STAGE, name, {"model": cfg["model"], "seed": c["seed"], **params}, "png")}
+            "out": cache_path(REFS_DIR, c["id"], {"model": cfg["model"], "seed": c["seed"], **params}, "png")}
 
 
 def shot_job(board: dict, shot: dict, cfg: dict) -> dict:
@@ -163,6 +168,8 @@ def run_job(job: dict, cfg: dict) -> bool:
             stage=STAGE, shot_id=job["name"], model=cfg["model"], params=job["params"],
             seed=job["seed"], out_path=job["out"],
         )
+    except QuotaExhausted:
+        raise  # stop the whole stage: every remaining call would fail the same way
     except Exception as exc:
         print(f"[{job['name']}] FAILED: {exc}", file=sys.stderr)
         return False
@@ -197,6 +204,62 @@ def generate_shots(board: dict, cfg: dict, only: set[str] | None) -> list[str]:
     return failed
 
 
+# ------------------------------------------------------------- contact sheet
+
+CELL_W, CELL_H, LABEL_H, PAD, COLS = 240, 427, 30, 12, 6  # cells are 9:16
+BG, CELL_BG, TEXT, DIM = (24, 24, 24), (60, 60, 60), (235, 235, 235), (150, 150, 150)
+
+
+def _font(size: int) -> ImageFont.ImageFont:
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # Pillow < 10.1
+        return ImageFont.load_default()
+
+
+def _cell(path: Path | None, label: str, sub: str) -> Image.Image:
+    cell = Image.new("RGB", (CELL_W, CELL_H + LABEL_H), BG)
+    draw = ImageDraw.Draw(cell)
+    if path is not None and path.exists():
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+            im.thumbnail((CELL_W, CELL_H))  # fit, keep aspect
+            cell.paste(im, ((CELL_W - im.width) // 2, CELL_H - im.height))  # sit on the label
+    else:
+        draw.rectangle([0, 0, CELL_W - 1, CELL_H - 1], fill=CELL_BG)
+        draw.text((CELL_W // 2, CELL_H // 2), "missing", fill=DIM, font=_font(20), anchor="mm")
+    draw.text((4, CELL_H + 4), label, fill=TEXT, font=_font(16))
+    draw.text((CELL_W - 4, CELL_H + 6), sub, fill=DIM, font=_font(12), anchor="ra")
+    return cell
+
+
+def write_contact_sheet(board: dict, cfg: dict) -> Path:
+    """Reference portraits in the first row, then every shot in storyboard order."""
+    rows: list[list[Image.Image]] = [[
+        _cell(ref_job(board, c, cfg)["out"], f"ref: {c['id']}", f"seed {c['seed']}")
+        for c in board["characters"]
+    ]]
+    shot_cells = []
+    for shot in board["shots"]:
+        job = shot_job(board, shot, cfg)
+        who = ", ".join(shot["characters"]) or "no characters"
+        shot_cells.append(_cell(job["out"], shot["id"], f"{who} | seed {job['seed']}"))
+    rows += [shot_cells[i:i + COLS] for i in range(0, len(shot_cells), COLS)]
+
+    cols = max(len(r) for r in rows)
+    w = PAD + cols * (CELL_W + PAD)
+    h = PAD + len(rows) * (CELL_H + LABEL_H + PAD)
+    sheet = Image.new("RGB", (w, h), BG)
+    for r, row in enumerate(rows):
+        for c, cell in enumerate(row):
+            sheet.paste(cell, (PAD + c * (CELL_W + PAD), PAD + r * (CELL_H + LABEL_H + PAD)))
+
+    out = common.OUTPUTS / STAGE / "contact_sheet.jpg"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out, quality=88)
+    return out
+
+
 def _report(name: str, path: Path, rec: dict) -> None:
     tag = "cached" if rec["cache_hit"] else f"{rec['latency_s']:.1f}s"
     with Image.open(path) as im:
@@ -216,6 +279,10 @@ def main(argv: list[str]) -> int:
     check_characters(board)
     cfg = settings()
 
+    if argv == ["sheet"]:  # rebuild the contact sheet only, no model calls
+        print(f"Contact sheet: {common.rel(write_contact_sheet(board, cfg))}")
+        return 0
+
     refs_only = argv in (["refs"], ["ref"])
     only = None if refs_only else (set(argv) or None)
     ids = {s["id"] for s in board["shots"]}
@@ -224,11 +291,18 @@ def main(argv: list[str]) -> int:
 
     print(f"Keyframes: model={cfg['model']} {cfg['width']}x{cfg['height']} steps={cfg['steps']} "
           f"refs={'yes' if cfg['supports_refs'] else 'no'}")
-    failed = generate_refs(board, cfg)
-    if not refs_only:
-        failed += generate_shots(board, cfg, only)
+    try:
+        failed = generate_refs(board, cfg)
+        if not refs_only:
+            failed += generate_shots(board, cfg, only)
+    except QuotaExhausted as exc:
+        print(f"STOPPED: {exc}\nCloudflare's free allocation resets daily at 00:00 UTC; "
+              "re-run then (finished images are cached).", file=sys.stderr)
+        failed = ["quota"]
 
-    print(f"Outputs in {common.rel(common.OUTPUTS / STAGE)}")
+    sheet = write_contact_sheet(board, cfg)
+    print(f"Refs in {common.rel(common.OUTPUTS / REFS_DIR)}, keyframes in "
+          f"{common.rel(common.OUTPUTS / STAGE)}; contact sheet: {common.rel(sheet)}")
     if failed:
         print(f"{len(failed)} failed: {', '.join(failed)}. Re-run to retry; finished images "
               "are cached.", file=sys.stderr)

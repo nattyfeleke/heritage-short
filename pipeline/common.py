@@ -171,6 +171,10 @@ class FatalError(Exception):
     """4xx (other than 429) and anything else not worth retrying."""
 
 
+class QuotaExhausted(FatalError):
+    """Daily quota used up: stop the whole stage, every further call would fail too."""
+
+
 def post_json(
     url: str,
     *,
@@ -203,7 +207,7 @@ def _post(url: str, *, timeout: float, **kwargs: Any) -> requests.Response:
     except (requests.Timeout, requests.ConnectionError) as exc:
         raise RetryableError(f"{type(exc).__name__}: {exc}") from exc
     if resp.status_code == 429 and _is_daily_quota(resp.text):
-        raise FatalError(f"Daily quota exhausted (retrying won't help until it resets): "
+        raise QuotaExhausted(f"Daily quota exhausted (retrying won't help until it resets): "
                          f"{resp.text[:300]}")
     if resp.status_code == 429 or resp.status_code >= 500:
         err = RetryableError(f"HTTP {resp.status_code}: {resp.text[:300]}")
