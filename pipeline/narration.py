@@ -33,13 +33,18 @@ FIT_MARGIN_S = 0.5  # clip must be <= duration_s - FIT_MARGIN_S, else the shot i
 PROMPT_FORMAT = "native_text_only"  # part of the cache key; bump if the prompt changes
 
 
+_warned: list[bool] = []  # print the voice fallback warning once per run
+
+
 def voice_settings(board: dict) -> dict:
     """Resolve TTS model/voice. Storyboard is the source; env vars only fill gaps/override model."""
     v = board["voice"]
     voice = v.get("voice_name", "").strip()
     if not voice or voice.upper().startswith("TODO"):
         voice = os.environ.get("GEMINI_TTS_VOICE", FALLBACK_VOICE)
-        print(f"  warning: storyboard voice.voice_name not set; using {voice!r}", file=sys.stderr)
+        if not _warned:
+            print(f"  warning: storyboard voice.voice_name not set; using {voice!r}", file=sys.stderr)
+            _warned.append(True)
     return {
         "model": os.environ.get("GEMINI_TTS_MODEL") or v["model"],
         "voice": voice,

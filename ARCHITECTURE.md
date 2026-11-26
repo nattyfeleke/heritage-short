@@ -16,6 +16,14 @@ storyboard.json ──validate──► narration ──► radio (radio_cut.mp4
 - **Log:** every model call appends one line to `runs.jsonl` (`common.run_model`). Local image/video work (crops, ffmpeg) is not a model call and is not logged. `pipeline/report_runs.py` summarises it.
 - **Retries:** 3 attempts with exponential backoff on 429/5xx/timeouts, honouring `Retry-After` / Gemini `retryDelay`. A Cloudflare daily-quota error (code 4006) stops the stage instead.
 
+## Shots: rendered off-machine on Kaggle
+
+There's no local GPU, so the shots stage is a round trip (`docs/kaggle.md`): `shots.py export` writes `shots_job.json` + a keyframes zip → `notebooks/wan22_shots.ipynb` renders on Kaggle 2× T4 → `shots.py import <zip>` files the clips under their cache names and appends the notebook's `manifest.jsonl` to `runs.jsonl`.
+
+- `shots.py` is the single source of generation settings and of each clip's `input_hash`; the notebook only executes the job. On import the hash is recomputed from the current storyboard, and a clip rendered from an older storyboard or keyframe is rejected as stale.
+- On the GPUs: the umT5 text encoder runs once in fp32 split across both T4s (avoids fp16 overflow), then one worker per GPU renders half the shots with the transformer in fp16 (T4 has no fast bf16). Clips are 480×864 @ 24 fps, capped at 121 frames (~5 s, Wan 2.2's training length); assembly fills longer shots.
+- `make film` never waits on this: `make shots` only reports status, and assembly uses Ken Burns for any video shot without a clip.
+
 ## Decision: 16:9 export is cropped from the 9:16 keyframes
 
 **Status:** implemented (`keyframes.py` step 4, `common.landscape_crop_box`).
@@ -34,7 +42,7 @@ storyboard.json ──validate──► narration ──► radio (radio_cut.mp4
 
 ### What it costs (quality)
 
-- **Resolution:** a 704×1280 frame yields a 704×396 crop, upscaled 2.7× to 1920×1080. The 16:9 version will look softer than the 9:16.
+- **Resolution:** a 704×1280 frame yields a 704×396 crop, upscaled 2.7× to 1920×1080. The 16:9 version will look softer than the 9:16. Wan clips are only 480×864, so a video shot's crop is 480×270 (4× upscale): the 16:9 video shots will be noticeably soft.
 - **Framing:** only ~31% of the frame height survives. Vertical compositions lose their top and bottom: full-body figures, the doorway in s10, the high shelf in s08. `crop_focus_y` moves the window but can't recover what's outside it.
 - **Composition:** the shots were composed for 9:16, so the 16:9 crops will feel tighter than shots designed for landscape.
 

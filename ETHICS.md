@@ -53,6 +53,7 @@ What each service actually receives:
 | ------------------------ | ---------------------------------------------------------------------------------------------- |
 | Gemini TTS (Google)      | The Amharic narration line only (`narration_native`); it says "my mother", never a name.       |
 | FLUX.2 (Cloudflare)      | Text prompts with role labels (`mom`, `dad`, `narrator`) and generic descriptions (age range, clothing); AI-generated reference sheets as input images. No real photos. |
+| Kaggle (notebook, private dataset) | `shots_job.zip`: the AI-generated keyframes and the same text prompts (role labels + generic descriptions). The Wan model is downloaded from Hugging Face; nothing is uploaded there. |
 | `runs.jsonl` (committed) | The same prompts and parameters as above; contains no names, photos or locations.              |
 
 Radio cut for feedback is sent privately to family members only.

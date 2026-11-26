@@ -10,7 +10,7 @@ endif
 
 STAGES := narration keyframes shots music assemble
 
-.PHONY: setup smoke validate $(STAGES) radio report film clean-cache
+.PHONY: setup smoke validate $(STAGES) shots-export shots-import radio report film clean-cache
 
 setup: .venv/.installed
 
@@ -32,9 +32,19 @@ narration keyframes music: validate
 radio: narration
 	$(PY) pipeline/radio.py
 
-# shots = Wan 2.2 image-to-video from keyframes (GPU, optional).
-shots: keyframes
-	$(PY) pipeline/shots.py
+# shots = Wan 2.2 image-to-video, rendered on Kaggle (docs/kaggle.md). `make shots` only
+# reports which clips exist; it never fails, missing clips become Ken Burns in assemble.
+shots: validate
+	$(PY) pipeline/shots.py status
+
+# Job file + keyframes zip for the Kaggle notebook -> outputs/shots/kaggle/shots_job.zip
+shots-export: keyframes
+	$(PY) pipeline/shots.py export
+
+# make shots-import ZIP=~/Downloads/wan22_clips.zip
+shots-import: validate
+	@test -n "$(ZIP)" || (echo "usage: make shots-import ZIP=path/to/wan22_clips.zip" && exit 1)
+	$(PY) pipeline/shots.py import "$(ZIP)"
 
 # assemble falls back to Ken Burns for any missing clip, so it doesn't need shots.
 assemble: narration keyframes music
