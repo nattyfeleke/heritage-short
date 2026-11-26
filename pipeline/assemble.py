@@ -42,6 +42,7 @@ from narration import shot_timings
 from shots import SETTINGS as WAN, shot_clip_path
 
 STAGE = "assemble"
+REBUILT: list[str] = []  # segments encoded in this run (for the summary line)
 VERSION = 1  # bump to force a rebuild after changing the code below
 
 FORMATS = {"9x16": (1080, 1920), "16x9": (1920, 1080)}
@@ -211,6 +212,7 @@ def shot_segment(fmt: str, it: dict) -> Path:
         ffmpeg([*inputs, "-vf", vf, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                 "-pix_fmt", "yuv420p", "-r", str(FPS), str(tmp)], what=f"segment {it['id']} {fmt}")
         tmp.replace(out)
+        REBUILT.append(f"{it['id']}-{fmt}")
     return out
 
 
@@ -264,6 +266,7 @@ def end_card_segment(fmt: str, board: dict, length: float) -> Path:
     ffmpeg(["-f", "lavfi", "-i", f"color=c={END_BG}:s={W}x{H}:r={FPS}:d={length:.3f}", "-vf", vf,
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p",
             str(out.resolve())], cwd=txt_dir, what=f"end card {fmt}")
+    REBUILT.append(f"endcard-{fmt}")
     return out
 
 
@@ -290,7 +293,7 @@ def audio_mix(p: dict, music: Path | None) -> tuple[Path, dict]:
     out = work_dir("audio") / f"mix-{h}.wav"
     stats_file = out.with_suffix(".json")
     if out.exists() and stats_file.exists():
-        return out, json.loads(stats_file.read_text())
+        return out, {**json.loads(stats_file.read_text()), "cached": True}
 
     inputs, filters = [], []
     for k, it in enumerate(clips):
@@ -330,6 +333,7 @@ def audio_mix(p: dict, music: Path | None) -> tuple[Path, dict]:
     stats = {"before_lufs": float(meas["input_i"]), "after_lufs": float(after["input_i"]),
              "after_tp": float(after["input_tp"]), "music": music.name if music else None}
     stats_file.write_text(json.dumps(stats, indent=2))
+    stats = {**stats, "cached": False}
     return out, stats
 
 
@@ -450,7 +454,7 @@ def main(argv: list[str]) -> int:
               file=sys.stderr)
 
     mix, loud = audio_mix(p, music)
-    print(f"  audio: {rel(mix)}  {loud['before_lufs']:.1f} -> {loud['after_lufs']:.1f} LUFS, "
+    print(f"  {'cached' if loud['cached'] else 'REBUILT'} audio mix {rel(mix)}  {loud['before_lufs']:.1f} -> {loud['after_lufs']:.1f} LUFS, "
           f"true peak {loud['after_tp']:.1f} dBTP" + (f", music {loud['music']}" if music else ""))
     cs = cues(p)
     srt = write_srt(cs)
@@ -459,8 +463,11 @@ def main(argv: list[str]) -> int:
     for fmt in formats:
         out, built = build_film(fmt, board, p, mix, write_ass(fmt, cs))
         secs = common.media_seconds(out)
-        print(f"  {'built ' if built else 'cached'} {rel(out)}  {FORMATS[fmt][0]}x{FORMATS[fmt][1]}  "
+        print(f"  {'REBUILT' if built else 'cached'} {rel(out)}  {FORMATS[fmt][0]}x{FORMATS[fmt][1]}  "
               f"{secs:.1f}s  {out.stat().st_size / 1e6:.1f} MB")
+    n_segs = len(formats) * (len(p["items"]) + 1)
+    print(f"  segments: {len(REBUILT)} REBUILT" + (f" ({', '.join(REBUILT)})" if REBUILT else "")
+          + f", {n_segs - len(REBUILT)} cached")
     return 0
 
 

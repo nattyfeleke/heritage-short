@@ -14,6 +14,7 @@ Definitions (one runs.jsonl line = one attempt or one cache lookup):
     python pipeline/report_runs.py --since 2026-11-26 # from a date (UTC, ISO prefix)
     python pipeline/report_runs.py --stage narration --errors
     python pipeline/report_runs.py --costs-md COSTS.md # write COSTS.md (make costs)
+    python pipeline/report_runs.py --mark / --since-mark # per-run summary (make film)
 """
 
 from __future__ import annotations
@@ -267,6 +268,73 @@ def costs_markdown(rows: list[dict], stats: dict[str, dict], log: Path) -> str:
     return "\n".join(out)
 
 
+# ------------------------------------------------------------- run summary
+
+MARK = ROOT / "outputs" / ".run_mark.json"
+FILM_STAGES = ("narration", "keyframes", "shots", "music")  # stages of `make film` that call models
+
+
+def write_mark(log: Path) -> None:
+    """Remember where runs.jsonl ends, so --since-mark can summarise only this run."""
+    n = sum(1 for _ in log.open(encoding="utf-8")) if log.exists() else 0
+    MARK.parent.mkdir(parents=True, exist_ok=True)
+    MARK.write_text(json.dumps({"lines": n, "time": datetime.now(timezone.utc).isoformat(timespec="seconds")}))
+
+
+def run_summary(log: Path) -> int:
+    """ASCII-only (Windows consoles): per-stage new calls vs cache hits since the mark."""
+    if not MARK.exists():
+        print("No run mark (outputs/.run_mark.json); run `make film` or report_runs.py --mark first.")
+        return 0
+    mark = json.loads(MARK.read_text())
+    lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    rows = []
+    for line in lines[mark["lines"]:]:
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass
+
+    bar = "=" * 78
+    print(f"\n{bar}\nRUN SUMMARY  (runs.jsonl lines {mark['lines'] + 1}-{len(lines)}, "
+          f"since {mark['time'][11:19]} UTC)\n{bar}")
+    stages = list(FILM_STAGES) + sorted({r.get("stage") for r in rows} - set(FILM_STAGES))
+    for stage in stages:
+        rs = [r for r in rows if r.get("stage") == stage]
+        new = [r for r in rs if not r.get("cache_hit")]
+        hits = [r for r in rs if r.get("cache_hit")]
+        if not rs:
+            print(f"  {stage:<10} no model calls")
+            continue
+        ok = sorted({r.get("shot_id") or "-" for r in new if r.get("status") == "ok"})
+        bad = sorted({r.get("shot_id") or "-" for r in new if r.get("status") == "failed"})
+        parts = [f"{len(ok)} NEW call(s)" + (f": {', '.join(ok)}" if ok else ""),
+                 f"{len(hits)} cache hit(s)"]
+        if bad:
+            parts.append(f"{len(bad)} FAILED: {', '.join(bad)}")
+        retries = sum(1 for r in new if r.get("status") == "retry")
+        if retries:
+            parts.append(f"{retries} retried attempt(s)")
+        print(f"  {stage:<10} " + " | ".join(parts))
+    print("  assemble   no model calls (local FFmpeg; see its 'rebuilt/cached' lines above)")
+
+    new = [r for r in rows if not r.get("cache_hit")]
+    print(f"\nNew model calls this run: {len(new)}")
+    if new:
+        print(f"  {'line':>5}  {'time (UTC)':<10} {'stage':<10} {'shot':<5} {'status':<7} {'latency':>8}  model")
+        for idx, r in enumerate(rows, mark["lines"] + 1):
+            if r.get("cache_hit"):
+                continue
+            lat = r.get("latency_s")
+            print(f"  {idx:>5}  {r.get('timestamp', '')[11:19]:<10} {r.get('stage', ''):<10} "
+                  f"{r.get('shot_id') or '-':<5} {r.get('status', ''):<7} "
+                  f"{(f'{lat:.1f}s' if lat is not None else '-'):>8}  {r.get('model', '')}")
+    else:
+        print("  none: everything came from the cache")
+    print(bar)
+    return 0
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--log", type=Path, default=RUNS_LOG)
@@ -274,7 +342,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--stage", help="only this stage")
     ap.add_argument("--errors", action="store_true", help="list distinct errors per stage")
     ap.add_argument("--costs-md", type=Path, help="write a costs report (markdown) to this path")
+    ap.add_argument("--mark", action="store_true", help="remember the current end of the log (start of a run)")
+    ap.add_argument("--since-mark", action="store_true", help="per-stage summary of lines added since --mark")
     args = ap.parse_args(argv)
+    if args.mark:
+        write_mark(args.log)
+        return 0
+    if args.since_mark:
+        return run_summary(args.log)
 
     rows, bad = load(args.log, args.since, args.stage)
     if not rows:

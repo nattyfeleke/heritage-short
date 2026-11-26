@@ -10,7 +10,7 @@ endif
 
 STAGES := narration keyframes shots music assemble
 
-.PHONY: setup smoke validate $(STAGES) shots-export shots-import music-import radio report costs fonts keyframes-soft film clean-cache
+.PHONY: setup smoke validate $(STAGES) shots-export shots-import music-import radio report costs fonts keyframes-soft film-mark last-run film clean-cache
 
 setup: .venv/.installed
 
@@ -74,8 +74,17 @@ assemble: validate fonts
 # Every stage in order (serial make builds prerequisites left to right). Keyframes may fail
 # (e.g. Cloudflare daily quota): that never blocks the film, assemble uses placeholders.
 # Narration failing does stop it. No recursive $(MAKE), so it works with any make on Windows.
-film: setup fonts validate narration keyframes-soft shots music assemble
+film: setup fonts film-mark validate narration keyframes-soft shots music assemble
+	@$(PY) pipeline/report_runs.py --since-mark
 	@echo "Film: outputs/final/film_9x16.mp4 + film_16x9.mp4"
+
+# Re-print the summary of the last `make film` (no model calls)
+last-run: setup
+	@$(PY) pipeline/report_runs.py --since-mark
+
+# Remember where runs.jsonl ends, so the summary at the end of `make film` covers only this run.
+film-mark: setup
+	@$(PY) pipeline/report_runs.py --mark
 
 keyframes-soft: validate
 	-$(PY) pipeline/keyframes.py
