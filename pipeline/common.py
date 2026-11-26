@@ -347,6 +347,25 @@ def gemini_tts(model: str, voice: str, prompt: str) -> bytes:
     return pcm_to_wav(base64.b64decode(inline["data"]), int(m.group(1)) if m else 24000)
 
 
+# ------------------------------------------------------------------- framing
+
+LANDSCAPE_SIZE = (1920, 1080)
+DEFAULT_CROP_FOCUS_Y = 0.4  # faces in the 9:16 keyframes usually sit a bit above centre
+
+
+def landscape_crop_box(width: int, height: int, focus_y: float = DEFAULT_CROP_FOCUS_Y
+                       ) -> tuple[int, int, int, int]:
+    """Largest 16:9 box (x, y, w, h) inside a portrait frame, full width, centred
+    vertically on focus_y (0 = top, 1 = bottom) and clamped to the frame.
+    Shared by keyframes (stills) and assemble (Wan clips via ffmpeg crop) so both match."""
+    crop_w = width
+    crop_h = min(height, round(width * 9 / 16))
+    crop_h -= crop_h % 2  # even, for yuv420p video
+    top = round(focus_y * height - crop_h / 2)
+    top = max(0, min(top, height - crop_h))
+    return 0, top, crop_w, crop_h
+
+
 def cloudflare_ai_url(model: str) -> str:
     account = require_env("CLOUDFLARE_ACCOUNT_ID")
     return f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}"

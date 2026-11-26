@@ -1,0 +1,46 @@
+# ARCHITECTURE
+
+## Pipeline
+
+```
+storyboard.json ──validate──► narration ──► radio (radio_cut.mp4)
+   (contract)          │
+                       ├────► keyframes ──► shots (Wan 2.2) ──┐
+                       │         │                             ├─► assemble ─► film_9x16.mp4
+                       │         └─► keyframes_16x9 (crop) ────┤              film_16x9.mp4
+                       └────► music ───────────────────────────┘
+```
+
+- **Contract:** `storyboard.json`, validated against `schema/storyboard.schema.json` before every stage. Stages never read each other's outputs through side files; they recompute cache paths from the storyboard (`narration.narration_path`, `narration.shot_timings`, `keyframes.keyframe_path`, `keyframes.landscape_path`).
+- **Cache:** `outputs/<stage>/<shot_id>-<hash8>.<ext>`, hash = sha256 of only the inputs that affect that output. Existing file → skipped, logged as `cache_hit: true`.
+- **Log:** every model call appends one line to `runs.jsonl` (`common.run_model`). Local image/video work (crops, ffmpeg) is not a model call and is not logged. `pipeline/report_runs.py` summarises it.
+- **Retries:** 3 attempts with exponential backoff on 429/5xx/timeouts, honouring `Retry-After` / Gemini `retryDelay`. A Cloudflare daily-quota error (code 4006) stops the stage instead.
+
+## Decision: 16:9 export is cropped from the 9:16 keyframes
+
+**Status:** implemented (`keyframes.py` step 4, `common.landscape_crop_box`).
+
+9:16 is the primary version (family watching on phones). For the 16:9 version each shot's frame is a **full-width 16:9 crop of the 9:16 keyframe**, centred vertically on `shots[].crop_focus_y` (0 = top, 1 = bottom, default 0.4), upscaled to 1920×1080 → `outputs/keyframes_16x9/`. Review it in `outputs/keyframes/contact_sheet_16x9.jpg`. Wan clips for `render: "video"` shots get the same crop box in assembly, so stills and motion match.
+
+### Why crop (cost)
+
+| | Crop from 9:16 (chosen) | Generate at 16:9 |
+| --- | --- | --- |
+| Extra FLUX calls | 0 | +11 keyframes |
+| Cloudflare free quota | none | ≈ one more full day: 13 FLUX.2 images used up the 10,000-neuron daily allocation on 2026-11-26 (`FAILURES.md` F-005) |
+| Extra Wan renders | 0 | +8 clips (every `render: "video"` shot rendered twice; local GPU time doubles) |
+| Consistency between versions | identical content, faces, timing | two separate generations: faces, props and composition drift between versions, and character consistency has to be reviewed twice |
+| Iteration | change one keyframe → both versions update | every change regenerates two images (and two clips) |
+
+### What it costs (quality)
+
+- **Resolution:** a 704×1280 frame yields a 704×396 crop, upscaled 2.7× to 1920×1080. The 16:9 version will look softer than the 9:16.
+- **Framing:** only ~31% of the frame height survives. Vertical compositions lose their top and bottom: full-body figures, the doorway in s10, the high shelf in s08. `crop_focus_y` moves the window but can't recover what's outside it.
+- **Composition:** the shots were composed for 9:16, so the 16:9 crops will feel tighter than shots designed for landscape.
+
+### Mitigations, if the crops don't hold up
+
+1. Set `crop_focus_y` on shots whose subject sits high or low, then run `python pipeline/keyframes.py sheet` (no model calls) and re-check the contact sheet.
+2. Generate the 9:16 keyframes larger (`KEYFRAME_WIDTH=1080`, `KEYFRAME_HEIGHT=1920`): the crop becomes 1080×608 (1.8× upscale). That's more neurons per image, but still one set of images.
+3. Not implemented: pillarbox the full 9:16 frame over a blurred copy of itself for shots where any crop loses the subject.
+4. Revisit generating at 16:9 only if the 16:9 version becomes a primary deliverable.

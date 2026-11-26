@@ -9,6 +9,10 @@
    -> outputs/keyframes/<shot_id>-<hash8>.png
 3. Contact sheet: reference portraits on top, all shots below, labelled.
    -> outputs/keyframes/contact_sheet.jpg (rebuilt every run; missing shots shown grey)
+4. 16:9 frames for the landscape export, cropped from the 9:16 keyframe (no extra
+   model calls; see ARCHITECTURE.md for the tradeoff). Full-width crop centred on
+   shots[].crop_focus_y (default 0.4), upscaled to 1920x1080.
+   -> outputs/keyframes_16x9/<shot_id>-<hash8>.png + contact_sheet_16x9.jpg
 
 Seed per shot: shots[].seed if set, else the seed of the shot's first character,
 else a stable number derived from the shot id. Hash = everything sent to the model
@@ -22,7 +26,7 @@ no seed/size control in the documented API: prompt + steps only.
     python pipeline/keyframes.py            # refs, then all shots
     python pipeline/keyframes.py refs       # reference sheets only
     python pipeline/keyframes.py s03 s10    # refs (cached) + these shots
-    python pipeline/keyframes.py sheet      # rebuild contact_sheet.jpg only (no calls)
+    python pipeline/keyframes.py sheet      # rebuild 16:9 crops + contact sheets only (no calls)
 """
 
 from __future__ import annotations
@@ -38,11 +42,13 @@ from PIL import Image, ImageDraw, ImageFont
 import common
 from common import (
     cache_path, cloudflare_ai_url, cloudflare_headers, cloudflare_image, load_env,
-    QuotaExhausted, load_storyboard, post_json, post_multipart, run_model,
+    DEFAULT_CROP_FOCUS_Y, LANDSCAPE_SIZE, QuotaExhausted, landscape_crop_box, load_storyboard,
+    post_json, post_multipart, run_model, write_atomic,
 )
 
 STAGE = "keyframes"
 REFS_DIR = "refs"  # outputs/refs/
+LANDSCAPE_DIR = "keyframes_16x9"  # outputs/keyframes_16x9/ (derived locally, no model calls)
 DEFAULT_MODEL = "@cf/black-forest-labs/flux-2-dev"
 MAX_REFS = 4
 REF_MAX_SIDE = 496  # FLUX.2 on Workers AI: input images must be smaller than 512x512
@@ -260,6 +266,74 @@ def write_contact_sheet(board: dict, cfg: dict) -> Path:
     return out
 
 
+# ------------------------------------------------------------ 16:9 crops
+
+def landscape_path(board: dict, shot: dict, cfg: dict | None = None) -> Path:
+    """16:9 frame for a shot; hash = source keyframe (its name is its hash) + crop params."""
+    src = shot_job(board, shot, cfg or settings())["out"]
+    focus = float(shot.get("crop_focus_y", DEFAULT_CROP_FOCUS_Y))
+    return cache_path(LANDSCAPE_DIR, shot["id"],
+                      {"source": src.name, "focus_y": focus, "size": list(LANDSCAPE_SIZE)}, "png")
+
+
+def derive_landscape(board: dict, cfg: dict) -> tuple[int, int]:
+    """Crop every existing 9:16 keyframe to 16:9. Local Pillow work, not a model call,
+    so nothing goes to runs.jsonl. Returns (created, missing_source)."""
+    created = missing = 0
+    for shot in board["shots"]:
+        src = shot_job(board, shot, cfg)["out"]
+        out = landscape_path(board, shot, cfg)
+        if out.exists():
+            continue
+        if not src.exists():
+            missing += 1
+            continue
+        with Image.open(src) as im:
+            im = im.convert("RGB")
+            x, y, w, h = landscape_crop_box(im.width, im.height,
+                                            float(shot.get("crop_focus_y", DEFAULT_CROP_FOCUS_Y)))
+            frame = im.crop((x, y, x + w, y + h)).resize(LANDSCAPE_SIZE, Image.LANCZOS)
+        buf = io.BytesIO()
+        frame.save(buf, format="PNG")
+        write_atomic(out, buf.getvalue())
+        created += 1
+    return created, missing
+
+
+def write_landscape_sheet(board: dict, cfg: dict, cols: int = 3) -> Path:
+    """All 16:9 frames in a grid, labelled with shot id and crop focus."""
+    cw, ch, lh = 480, 270, 26
+    n = len(board["shots"])
+    rows = (n + cols - 1) // cols
+    sheet = Image.new("RGB", (PAD + cols * (cw + PAD), PAD + rows * (ch + lh + PAD)), BG)
+    draw = ImageDraw.Draw(sheet)
+    for i, shot in enumerate(board["shots"]):
+        x = PAD + (i % cols) * (cw + PAD)
+        y = PAD + (i // cols) * (ch + lh + PAD)
+        path = landscape_path(board, shot, cfg)
+        if path.exists():
+            with Image.open(path) as im:
+                sheet.paste(im.convert("RGB").resize((cw, ch), Image.LANCZOS), (x, y))
+        else:
+            draw.rectangle([x, y, x + cw - 1, y + ch - 1], fill=CELL_BG)
+            draw.text((x + cw // 2, y + ch // 2), "missing", fill=DIM, font=_font(20), anchor="mm")
+        focus = float(shot.get("crop_focus_y", DEFAULT_CROP_FOCUS_Y))
+        draw.text((x + 4, y + ch + 4), shot["id"], fill=TEXT, font=_font(16))
+        draw.text((x + cw - 4, y + ch + 6), f"{shot['framing']} | focus_y {focus:.2f}",
+                  fill=DIM, font=_font(12), anchor="ra")
+    out = common.OUTPUTS / STAGE / "contact_sheet_16x9.jpg"
+    sheet.save(out, quality=88)
+    return out
+
+
+def write_review_outputs(board: dict, cfg: dict) -> None:
+    sheet = write_contact_sheet(board, cfg)
+    created, missing = derive_landscape(board, cfg)
+    sheet16 = write_landscape_sheet(board, cfg)
+    print(f"Contact sheets: {common.rel(sheet)}, {common.rel(sheet16)} "
+          f"(16:9 crops: {created} new, {missing} waiting for a keyframe)")
+
+
 def _report(name: str, path: Path, rec: dict) -> None:
     tag = "cached" if rec["cache_hit"] else f"{rec['latency_s']:.1f}s"
     with Image.open(path) as im:
@@ -279,8 +353,8 @@ def main(argv: list[str]) -> int:
     check_characters(board)
     cfg = settings()
 
-    if argv == ["sheet"]:  # rebuild the contact sheet only, no model calls
-        print(f"Contact sheet: {common.rel(write_contact_sheet(board, cfg))}")
+    if argv == ["sheet"]:  # 16:9 crops + contact sheets only, no model calls
+        write_review_outputs(board, cfg)
         return 0
 
     refs_only = argv in (["refs"], ["ref"])
@@ -300,9 +374,9 @@ def main(argv: list[str]) -> int:
               "re-run then (finished images are cached).", file=sys.stderr)
         failed = ["quota"]
 
-    sheet = write_contact_sheet(board, cfg)
     print(f"Refs in {common.rel(common.OUTPUTS / REFS_DIR)}, keyframes in "
-          f"{common.rel(common.OUTPUTS / STAGE)}; contact sheet: {common.rel(sheet)}")
+          f"{common.rel(common.OUTPUTS / STAGE)}")
+    write_review_outputs(board, cfg)
     if failed:
         print(f"{len(failed)} failed: {', '.join(failed)}. Re-run to retry; finished images "
               "are cached.", file=sys.stderr)

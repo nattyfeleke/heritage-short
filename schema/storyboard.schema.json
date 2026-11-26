@@ -116,7 +116,13 @@
             "enum": ["video", "kenburns"],
             "description": "video = Wan 2.2, kenburns = FFmpeg pan/zoom on the keyframe"
           },
-          "seed": { "type": "integer" }
+          "seed": { "type": "integer" },
+          "crop_focus_y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "16:9 export: vertical centre of the crop taken from the 9:16 frame (0 = top, 1 = bottom). Default 0.4."
+          }
         }
       }
     },

@@ -4,16 +4,18 @@
 
 The film depicts my mother and father (as illustrated characters, not generated from their photos) and mentions my sister. **Consent must be recorded here before generating anything of them.**
 
-**Status: pending.** Requests not yet answered; the table below stays empty until real replies come in.
+**Status:** Mom and Dad gave verbal consent by phone call. No written record yet (see note below the table). Sister: not yet recorded.
 
-| Person | Shown / voiced / mentioned                           | What they agreed to | How (call, message, in person) | Date & time | Evidence kept |
-| ------ | ---------------------------------------------------- | ------------------- | ------------------------------ | ----------- | ------------- |
-| Mom    | Shown (illustrated), words paraphrased in narration  |                     |                                |             |               |
-| Dad    | Shown (illustrated)                                  |                     |                                |             |               |
+| Person | Shown / voiced / mentioned                           | What they agreed to                                                        | How (call, message, in person) | Date & time               | Evidence kept                  |
+| ------ | ---------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------ | ------------------------- | ------------------------------ |
+| Mom    | Shown (illustrated), words paraphrased in narration  | Everything I described for the film (blanket consent, no limits given)     | Phone call                     | TODO: date & time of call | None (verbal only)             |
+| Dad    | Shown (illustrated)                                  | Everything I described for the film (blanket consent, no limits given)     | Phone call                     | TODO: date & time of call | None (verbal only)             |
 | Sister | Mentioned, not shown                                 |                     |                                |             |               |
 | Me     | Shown (illustrated), narration via a stock TTS voice | Self                | n/a                            |             | n/a           |
 
 No real voice is cloned. All narration uses a stock Gemini TTS voice.
+
+**Note on evidence:** consent was given verbally, so there is no screenshot. To have a record, a short follow-up message ("Thanks for saying yes on the call to the film: illustrated, not your real face, narration by a computer voice, shared with family and my course") with their reply screenshotted would cover it. They can still withdraw or ask for changes at any time; if they do, the affected files are deleted.
 
 ### What the consent request covers
 
@@ -39,7 +41,7 @@ On 2026-11-26, while building the pipeline, these were generated **before** the 
 | Reference sheets of Mom and Dad        | `ref_mom`, `ref_dad`      | 11:16 – 11:17 |
 | Keyframes showing Mom or Dad           | s03, s05, s07, s08, s10   | 11:17 – 11:20 |
 
-None of this has been shared beyond the radio cut test. **If Mom or Dad declines (or asks for changes), the affected files in `outputs/` are deleted and nothing of them is regenerated.** No further images of them are generated until their row is filled in.
+None of this has been shared beyond the radio cut test. Mom and Dad have since agreed by phone (table above), so generation continues. **If either later withdraws or asks for changes, the affected files in `outputs/` are deleted and nothing of them is regenerated.**
 
 ## Private data
 
