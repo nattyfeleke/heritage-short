@@ -45,3 +45,16 @@ files in `outputs/`.
 - **Result:**
 - **Evidence (runs.jsonl):**
 - **Decision:**
+
+## E-004: Fix the timeline confusion from user test 1
+
+- **Date:** 2026-11-26 18:05 (UTC)
+- **Hypothesis:** If the narration says how far away I was (s01), when the plan was made (s07) and how I got home that evening (s09), the three confusions from user test 1 go away: "how they managed to arrive that same evening" (Dad), "planned before the morning phone call or after" (sister), "the transition between hiding the cake and travelling home felt a little sudden" (cousin).
+- **Change:** `storyboard.json`, `narration_en` + `narration_native`:
+  - s01 "…And I was a city away from home." → "…And I was many hours away from home."
+  - s07 "Dad and I had already decided. We would not wait." → "Right after that call, Dad and I made a plan from our offices. We would not wait."
+  - s09 "That evening, I went home." → "That evening, as soon as I left the office, I took the long bus ride home."
+- **Result:** Pending. Narration couldn't be regenerated: the Gemini TTS free-tier daily quota (10/day) was already used (FAILURES F-010); the stage stopped after 1 call. TODO after the reset: `make film` (expected: 3 new TTS calls s01, s07, s09; everything else cached), then `make radio` and re-test with the same three people (user test 2).
+- **Evidence (runs.jsonl):** the failed s01 call at 2026-11-26 ~18:05 UTC (`daily quota exhausted`). TODO: line range of the successful re-run.
+- **Decision:** Keep the text changes; judge them in user test 2. Amharic lines are drafts: TODO, re-read them aloud before regenerating.
+

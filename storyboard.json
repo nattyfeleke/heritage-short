@@ -44,8 +44,8 @@
       "characters": ["narrator"],
       "image_prompt": "a small rented apartment in early morning, narrator sitting alone at a little table by the window, city rooftops outside, a phone and a cup of tea on the table",
       "motion_prompt": "slow push in toward the narrator, steam rising from the tea",
-      "narration_en": "Wednesday morning. My mother's birthday. And I was a city away from home.",
-      "narration_native": "ረቡዕ ጠዋት። የእናቴ የልደት ቀን። እኔ ደግሞ ከቤት ርቄ ነበርኩ።",
+      "narration_en": "Wednesday morning. My mother's birthday. And I was many hours away from home.",
+      "narration_native": "ረቡዕ ጠዋት። የእናቴ የልደት ቀን። እኔ ደግሞ ከቤት ብዙ ሰዓት የሚወስድ መንገድ ርቄ ነበርኩ።",
       "music_cue": "soft guitar enters, quiet",
       "render": "video"
     },
@@ -128,8 +128,8 @@
       "characters": ["dad"],
       "image_prompt": "dad in a hallway at home, holding a phone low, glancing over his shoulder with a mischievous grin",
       "motion_prompt": "dad glances back toward the kitchen, grins",
-      "narration_en": "Dad and I had already decided. We would not wait.",
-      "narration_native": "እኔና አባዬ አስቀድመን ወስነን ነበር። አንጠብቅም።",
+      "narration_en": "Right after that call, Dad and I made a plan from our offices. We would not wait.",
+      "narration_native": "ከዚያ ጥሪ በኋላ ወዲያው እኔና አባዬ ከየቢሯችን ሆነን አቀድን። አንጠብቅም።",
       "music_cue": "pizzicato, light and sneaky",
       "render": "video"
     },
@@ -156,8 +156,8 @@
       "characters": ["narrator"],
       "image_prompt": "narrator looking out of a bus window at dusk, city lights blurring, a small gift bag on the lap",
       "motion_prompt": "lights stream past the window, gentle sway",
-      "narration_en": "That evening, I went home.",
-      "narration_native": "በዚያ ምሽት ወደ ቤት ሄድኩ።",
+      "narration_en": "That evening, as soon as I left the office, I took the long bus ride home.",
+      "narration_native": "በዚያ ምሽት ከቢሮ እንደወጣሁ ረጅሙን የአውቶቡስ መንገድ ወደ ቤት ተጓዝኩ።",
       "music_cue": "strings begin to rise",
       "render": "video"
     },

@@ -37,13 +37,17 @@ Every shot's reason is in `storyboard.json` → `shots[].reason`.
 - **One narrator voice.** Mom's and Dad's words are reported by the narrator, not spoken in synthetic copies of their voices.
 - **Music in three moods:** warm (the call), playful pizzicato (the secret), swelling strings (the door).
 
-## User test 1: radio cut (date/time: \_\_\_\_)
+## User test 1: radio cut (date/time: 2026-11-26, approx. 20:00–20:20 EAT / 17:00–17:20 UTC)
+
+Sent `outputs/radio_cut.mp4` (82 s, narration only) separately to each person with two questions: *What did you feel at the end? What was confusing?* Answers are quoted as given.
 
 | Who | Relation | What they said | What I changed |
 | --- | -------- | -------------- | -------------- |
-|     |          |                |                |
-|     |          |                |                |
-|     |          |                |                |
+| Dad | Father (in the film) | **Felt:** "I felt happy and emotional. It reminded me that spending time together as a family is more important than the celebration itself. The surprise was a beautiful moment." **Confusing:** "At first, I thought the narrator was too far away to come home. I was a little confused about how they managed to arrive that same evening." | s01: "a city away" → "many hours away from home"; s09: "That evening, I went home." → "That evening, as soon as I left the office, I took the long bus ride home." (E-004) |
+| Sister | Sister (mentioned, not shown) | **Felt:** "I felt touched. I especially liked that the narrator mentioned celebrating again on Sunday when everyone would be together. It made the story feel warm and inclusive." **Confusing:** "I wasn't sure whether the surprise was planned before the morning phone call or after their mother suggested celebrating on Sunday." | s07: "Dad and I had already decided." → "Right after that call, Dad and I made a plan from our offices." (E-004) |
+| Cousin | Cousin (not in the film) | **Felt:** "I felt happy and nostalgic. It reminded me of our own family celebrations. I liked how an ordinary birthday became a special memory." **Confusing:** "The transition between hiding the cake and travelling home felt a little sudden. I would have liked a smoother transition." | s09 now bridges the cake (s08) and the journey: "as soon as I left the office… the long bus ride home", matching the bus keyframe (E-004) |
+
+**Against the risks predicted before testing (ETHICS.md):** nobody mentioned pronunciation or the reported speech in s05–s06; Dad didn't correct any facts; and the empty-chair worry didn't land — my sister felt *included* by the Sunday ending. The confusion that did come up (timeline and distance) wasn't on that list.
 
 ## User test 2: near-final cut (date/time: \_\_\_\_)
 
