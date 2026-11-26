@@ -1,0 +1,33 @@
+{
+  "_comment": "Unit prices for COSTS.md (make costs). null = unknown: fill in from the source and re-run. status: ok | verify | TODO.",
+  "cloudflare_usd_per_1k_neurons": {
+    "value": 0.011,
+    "status": "verify",
+    "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    "note": "Workers AI price beyond the free 10,000 neurons/day."
+  },
+  "flux2_dev_neurons_per_image": {
+    "value": null,
+    "status": "TODO",
+    "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    "note": "Neurons for one @cf/black-forest-labs/flux-2-dev image at 704x1280, 20 steps. Until filled, COSTS.md uses the estimate observed in runs.jsonl."
+  },
+  "gemini_tts_usd_per_1m_audio_tokens": {
+    "value": null,
+    "status": "TODO",
+    "source": "https://ai.google.dev/gemini-api/docs/pricing",
+    "note": "Paid-tier output price for the TTS model in storyboard.voice.model."
+  },
+  "gemini_tts_audio_tokens_per_second": {
+    "value": null,
+    "status": "TODO",
+    "source": "https://ai.google.dev/gemini-api/docs/pricing",
+    "note": "How many output tokens one second of generated speech counts as."
+  },
+  "gpu_usd_per_hour": {
+    "value": null,
+    "status": "TODO",
+    "source": "",
+    "note": "On-demand price of one rented GPU comparable to a Kaggle/Colab T4 (used for Wan 2.2 and ACE-Step GPU-minutes)."
+  }
+}

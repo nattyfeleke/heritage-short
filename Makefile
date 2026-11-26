@@ -10,7 +10,7 @@ endif
 
 STAGES := narration keyframes shots music assemble
 
-.PHONY: setup smoke validate $(STAGES) shots-export shots-import music-import radio report fonts keyframes-soft film clean-cache
+.PHONY: setup smoke validate $(STAGES) shots-export shots-import music-import radio report costs fonts keyframes-soft film clean-cache
 
 setup: .venv/.installed
 
@@ -83,6 +83,10 @@ keyframes-soft: validate
 # Per-stage summary of runs.jsonl (calls, cache hits, failures, latency)
 report: setup
 	$(PY) pipeline/report_runs.py --errors
+
+# COSTS.md from runs.jsonl + pricing.json (latency, GPU-minutes, list-price equivalents)
+costs: setup
+	$(PY) pipeline/report_runs.py --costs-md COSTS.md
 
 clean-cache:
 	rm -rf outputs
