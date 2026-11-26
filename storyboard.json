@@ -1,0 +1,197 @@
+{
+  "title": "Sunday Can Wait",
+  "logline": "Mom agrees to celebrate her birthday on Sunday when everyone is home, not knowing her child and husband have planned a surprise for that very night.",
+  "language": {
+    "code": "am",
+    "name": "Amharic"
+  },
+  "voice": {
+    "model": "gemini-3.8-flash-tts",
+    "voice_name": "TODO: pick after listening to 3 voices (log it in EXPERIMENTS.md)",
+    "style_instruction": "Read in Amharic. Warm, intimate, unhurried, quietly smiling, like telling a family story at the dinner table. Pause briefly at each ።"
+  },
+  "style_block": "warm hand-painted illustration, soft gouache texture, golden morning and amber lamp light, gentle film grain, muted earthy palette with touches of marigold and deep blue, cozy and intimate, no text, no logos",
+  "characters": [
+    {
+      "id": "narrator",
+      "description": "young adult, late twenties, short dark hair, simple grey hoodie, kind tired eyes",
+      "seed": 1101
+    },
+    {
+      "id": "mom",
+      "description": "woman in her fifties, warm smile, hair wrapped in a soft white scarf, light cardigan",
+      "seed": 2202
+    },
+    {
+      "id": "dad",
+      "description": "man in his late fifties, greying short beard, reading glasses, checked shirt",
+      "seed": 3303
+    }
+  ],
+  "music": {
+    "model": "ace-step-1.5",
+    "prompt": "gentle acoustic guitar and soft piano, warm and intimate, playful pizzicato in the middle, swelling strings at the end, instrumental, 84 bpm",
+    "bpm": 84,
+    "chosen_candidate": "TODO"
+  },
+  "shots": [
+    {
+      "id": "s01",
+      "beat": "Distance",
+      "reason": "Establish that I live far from home, so the phone call is the only way to be there.",
+      "duration_s": 8,
+      "framing": "wide",
+      "characters": ["narrator"],
+      "image_prompt": "a small rented apartment in early morning, narrator sitting alone at a little table by the window, city rooftops outside, a phone and a cup of tea on the table",
+      "motion_prompt": "slow push in toward the narrator, steam rising from the tea",
+      "narration_en": "Wednesday morning. My mother's birthday. And I was a city away from home.",
+      "narration_native": "ረቡዕ ጠዋት። የእናቴ የልደት ቀን። እኔ ደግሞ ከቤት ርቄ ነበርኩ።",
+      "music_cue": "soft guitar enters, quiet",
+      "render": "video"
+    },
+    {
+      "id": "s02",
+      "beat": "The call",
+      "reason": "A close detail of the call makes the audience lean in; it is the trigger of the whole story.",
+      "duration_s": 5,
+      "framing": "insert",
+      "characters": ["narrator"],
+      "image_prompt": "close-up of a hand holding a phone to an ear, morning light from the window",
+      "motion_prompt": "subtle hand movement, light flickers gently",
+      "narration_en": "So I called her first thing.",
+      "narration_native": "ስለዚህ ማለዳ ደወልኩላት።",
+      "music_cue": "guitar continues",
+      "render": "kenburns"
+    },
+    {
+      "id": "s03",
+      "beat": "Mom answers",
+      "reason": "Introduce Mom at home, happy and unaware; the audience needs to love her before the surprise.",
+      "duration_s": 7,
+      "framing": "medium",
+      "characters": ["mom"],
+      "image_prompt": "mom in a warm family kitchen, answering the phone with a delighted smile, morning sunlight, coffee cups on the counter",
+      "motion_prompt": "mom laughs softly and tilts her head, sunlight shifts",
+      "narration_en": "Happy birthday, Mom. I could hear her smile before she said a word.",
+      "narration_native": "መልካም ልደት እማዬ። ቃል ሳትናገር ፈገግታዋ ተሰማኝ።",
+      "music_cue": "piano joins, warm",
+      "render": "video"
+    },
+    {
+      "id": "s04",
+      "beat": "Someone missing",
+      "reason": "Show that my sister is away, which is why Mom wants to wait for Sunday.",
+      "duration_s": 6,
+      "framing": "medium",
+      "characters": [],
+      "image_prompt": "a family dining table with one empty chair, a folded scarf resting on it, soft light, quiet mood",
+      "motion_prompt": "slow drift across the empty chair",
+      "narration_en": "My sister was abroad, flying back on Sunday.",
+      "narration_native": "እህቴ ውጭ አገር ነበረች፤ እሁድ ትመለሳለች።",
+      "music_cue": "music thins slightly, tender",
+      "render": "kenburns"
+    },
+    {
+      "id": "s05",
+      "beat": "Mom's plan",
+      "reason": "Mom's own words set the expectation that the surprise will break.",
+      "duration_s": 8,
+      "framing": "medium_close_up",
+      "characters": ["mom"],
+      "image_prompt": "mom on the phone, gentle content expression, looking toward a window, kitchen in soft focus behind her",
+      "motion_prompt": "mom nods slowly, small smile",
+      "narration_en": "Let's wait, she said. We'll celebrate on Sunday, all of us together.",
+      "narration_native": "«እንጠብቅ» አለችኝ። «እሁድ ሁላችንም አንድ ላይ ሆነን እናከብራለን።»",
+      "music_cue": "warm sustain",
+      "render": "video"
+    },
+    {
+      "id": "s06",
+      "beat": "The okay",
+      "reason": "My 'okay' is the hinge: the audience should sense I am hiding something.",
+      "duration_s": 6,
+      "framing": "close_up",
+      "characters": ["narrator"],
+      "image_prompt": "narrator on the phone by the window, a knowing secret smile, eyes looking sideways",
+      "motion_prompt": "the smile widens slightly, a slow blink",
+      "narration_en": "Okay, Mom. Sunday it is. But that was not the whole plan.",
+      "narration_native": "«እሺ እማዬ፣ እሁድ ይሁን።» ግን ዕቅዱ ያ ብቻ አልነበረም።",
+      "music_cue": "playful pizzicato begins",
+      "render": "video"
+    },
+    {
+      "id": "s07",
+      "beat": "The conspiracy",
+      "reason": "Reveal Dad as my partner in the secret; this turns the story from sweet to playful.",
+      "duration_s": 7,
+      "framing": "medium",
+      "characters": ["dad"],
+      "image_prompt": "dad in a hallway at home, holding a phone low, glancing over his shoulder with a mischievous grin",
+      "motion_prompt": "dad glances back toward the kitchen, grins",
+      "narration_en": "Dad and I had already decided. We would not wait.",
+      "narration_native": "እኔና አባዬ አስቀድመን ወስነን ነበር። አንጠብቅም።",
+      "music_cue": "pizzicato, light and sneaky",
+      "render": "video"
+    },
+    {
+      "id": "s08",
+      "beat": "Preparing in secret",
+      "reason": "A small physical detail of the secret preparation builds anticipation.",
+      "duration_s": 6,
+      "framing": "insert",
+      "characters": ["dad"],
+      "image_prompt": "dad's hands hiding a cake box on a high shelf behind a curtain, a small bag of candles beside it",
+      "motion_prompt": "hands slide the curtain closed",
+      "narration_en": "He hid the cake. I counted the hours.",
+      "narration_native": "እሱ ኬኩን ደበቀ። እኔ ሰዓቱን እቆጥር ነበር።",
+      "music_cue": "pizzicato continues, building",
+      "render": "kenburns"
+    },
+    {
+      "id": "s09",
+      "beat": "The journey",
+      "reason": "Show the distance being crossed; the same distance from shot 1, now closing.",
+      "duration_s": 7,
+      "framing": "wide",
+      "characters": ["narrator"],
+      "image_prompt": "narrator looking out of a bus window at dusk, city lights blurring, a small gift bag on the lap",
+      "motion_prompt": "lights stream past the window, gentle sway",
+      "narration_en": "That evening, I went home.",
+      "narration_native": "በዚያ ምሽት ወደ ቤት ሄድኩ።",
+      "music_cue": "strings begin to rise",
+      "render": "video"
+    },
+    {
+      "id": "s10",
+      "beat": "The surprise",
+      "reason": "The emotional peak: Mom opens the door and realizes; everything before leads here.",
+      "duration_s": 8,
+      "framing": "medium_close_up",
+      "characters": ["mom", "narrator"],
+      "image_prompt": "night, an open front door, warm lamp light from inside, mom with both hands over her mouth in joyful shock, narrator standing on the doorstep holding a gift",
+      "motion_prompt": "mom's hands rise to her mouth, eyes fill with joy",
+      "narration_en": "When she opened the door, she did not say anything for a long moment.",
+      "narration_native": "በሩን ስትከፍት ለረጅም ጊዜ ምንም ማለት አልቻለችም።",
+      "music_cue": "full swell, then hold",
+      "render": "video"
+    },
+    {
+      "id": "s11",
+      "beat": "Together, and Sunday still to come",
+      "reason": "Resolve with all three together, and return to Sunday so my sister is included in the ending.",
+      "duration_s": 10,
+      "framing": "medium",
+      "characters": ["mom", "dad", "narrator"],
+      "image_prompt": "mom, dad and narrator around a small table at night, a cake with lit candles, laughter, warm amber light, one empty chair waiting",
+      "motion_prompt": "candle flames flicker, slow pull back",
+      "narration_en": "Sunday will still come, and we will celebrate again, all of us. But that night was ours.",
+      "narration_native": "እሁድ ይመጣል፤ ሁላችንም እንደገና እናከብራለን። ያ ምሽት ግን የእኛ ነበር።",
+      "music_cue": "gentle resolve, fade",
+      "render": "video"
+    }
+  ],
+  "end_card": {
+    "text": "መልካም ልደት እማዬ — Happy birthday, Mom.\nMade with AI: images, motion, music and voice were generated.",
+    "duration_s": 4
+  }
+}

@@ -1,0 +1,241 @@
+"""Shared helpers for every pipeline stage.
+
+- env / secrets      : load_env(), require_env()
+- storyboard contract: load_storyboard() validates against schema/storyboard.schema.json
+- logging            : log_run() appends one JSON line per model call to runs.jsonl
+- caching            : cache_path() -> outputs/<stage>/<shot_id>-<hash8>.<ext>
+- retries            : post_json() + run_model() retry 429/5xx/timeouts 3x with backoff
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import random
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+import requests
+
+ROOT = Path(__file__).resolve().parent.parent
+STORYBOARD = ROOT / "storyboard.json"
+SCHEMA = ROOT / "schema" / "storyboard.schema.json"
+OUTPUTS = ROOT / "outputs"
+RUNS_LOG = ROOT / "runs.jsonl"
+
+MAX_ATTEMPTS = 3
+BACKOFF_BASE_S = 2.0
+DEFAULT_TIMEOUT_S = 120
+
+
+# --------------------------------------------------------------------------- env
+
+def load_env() -> None:
+    """Load .env from the repo root (never committed). Real env vars win."""
+    try:
+        from dotenv import load_dotenv
+    except ImportError:  # pragma: no cover
+        return
+    load_dotenv(ROOT / ".env", override=False)
+
+
+def require_env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        sys.exit(f"Missing {name}. Copy .env.example to .env and fill it in.")
+    return value
+
+
+# -------------------------------------------------------------------- storyboard
+
+def validate_storyboard(data: dict) -> list[str]:
+    """Return a list of human-readable schema errors (empty = valid)."""
+    import jsonschema
+
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    validator = jsonschema.Draft202012Validator(schema)
+    errors = []
+    for err in sorted(validator.iter_errors(data), key=lambda e: list(e.path)):
+        where = "/".join(str(p) for p in err.path) or "<root>"
+        errors.append(f"{where}: {err.message}")
+    return errors
+
+
+def load_storyboard(path: Path = STORYBOARD) -> dict:
+    """Load and validate storyboard.json. Exits loudly on any error."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        sys.exit(f"Cannot read {path}: {exc}")
+    errors = validate_storyboard(data)
+    if errors:
+        msg = "\n  ".join(errors)
+        sys.exit(f"storyboard.json failed validation ({len(errors)} errors):\n  {msg}")
+    return data
+
+
+def character_descriptions(board: dict, ids: list[str]) -> dict[str, str]:
+    by_id = {c["id"]: c["description"] for c in board.get("characters", [])}
+    return {i: by_id[i] for i in ids if i in by_id}
+
+
+# ------------------------------------------------------------------------- cache
+
+def input_hash(inputs: Any) -> str:
+    """sha256 of canonical JSON of the inputs; first 8 hex chars."""
+    blob = json.dumps(inputs, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:8]
+
+
+def cache_path(stage: str, shot_id: str, inputs: Any, ext: str) -> Path:
+    """outputs/<stage>/<shot_id>-<hash8>.<ext>. Pass only inputs that affect the output."""
+    path = OUTPUTS / stage / f"{shot_id}-{input_hash(inputs)}.{ext.lstrip('.')}"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def write_atomic(path: Path, data: bytes) -> None:
+    tmp = path.with_suffix(path.suffix + ".part")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+# ----------------------------------------------------------------------- logging
+
+def log_run(
+    *,
+    stage: str,
+    shot_id: str | None,
+    model: str,
+    params: dict | None = None,
+    seed: int | None = None,
+    latency_s: float | None = None,
+    cost_usd: float = 0.0,
+    status: str,
+    cache_hit: bool = False,
+    error: str | None = None,
+    **extra: Any,
+) -> dict:
+    """Append one JSON line to runs.jsonl and return it."""
+    record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+        "stage": stage,
+        "shot_id": shot_id,
+        "model": model,
+        "params": params or {},
+        "seed": seed,
+        "latency_s": None if latency_s is None else round(latency_s, 3),
+        "cost_usd": cost_usd,
+        "status": status,
+        "cache_hit": cache_hit,
+        "error": error,
+    }
+    record.update(extra)
+    with RUNS_LOG.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+    return record
+
+
+# ----------------------------------------------------------------------- retries
+
+class RetryableError(Exception):
+    """429, 5xx, timeouts, connection drops."""
+
+
+class FatalError(Exception):
+    """4xx (other than 429) and anything else not worth retrying."""
+
+
+def post_json(
+    url: str,
+    *,
+    headers: dict | None = None,
+    payload: dict | None = None,
+    timeout: float = DEFAULT_TIMEOUT_S,
+) -> requests.Response:
+    """POST JSON; classify failures as RetryableError or FatalError."""
+    try:
+        resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+    except (requests.Timeout, requests.ConnectionError) as exc:
+        raise RetryableError(f"{type(exc).__name__}: {exc}") from exc
+    if resp.status_code == 429 or resp.status_code >= 500:
+        err = RetryableError(f"HTTP {resp.status_code}: {resp.text[:300]}")
+        err.retry_after = resp.headers.get("Retry-After")  # type: ignore[attr-defined]
+        raise err
+    if resp.status_code >= 400:
+        raise FatalError(f"HTTP {resp.status_code}: {resp.text[:500]}")
+    return resp
+
+
+def _backoff_seconds(attempt: int, exc: Exception) -> float:
+    retry_after = getattr(exc, "retry_after", None)
+    if retry_after:
+        try:
+            return min(float(retry_after), 60.0)
+        except ValueError:
+            pass
+    return BACKOFF_BASE_S * (2 ** (attempt - 1)) + random.uniform(0, 0.5)
+
+
+def run_model(
+    fn: Callable[[], bytes],
+    *,
+    stage: str,
+    shot_id: str | None,
+    model: str,
+    params: dict | None = None,
+    seed: int | None = None,
+    out_path: Path | None = None,
+    cost_usd: float | Callable[[], float] = 0.0,
+    force: bool = False,
+) -> tuple[Path | None, dict]:
+    """Run one model call with caching, retries and logging.
+
+    fn() performs the request and returns the output bytes. If out_path exists
+    (and not force) the call is skipped and logged with cache_hit=true.
+    Each failed attempt is logged; the final outcome is logged once more.
+    Returns (out_path, final_log_record). Raises the last error if all attempts fail.
+    """
+    common = dict(stage=stage, shot_id=shot_id, model=model, params=params, seed=seed)
+
+    if out_path is not None and out_path.exists() and not force:
+        rec = log_run(**common, latency_s=0.0, status="ok", cache_hit=True)
+        return out_path, rec
+
+    last_exc: Exception | None = None
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        t0 = time.perf_counter()
+        try:
+            data = fn()
+        except RetryableError as exc:
+            last_exc = exc
+            latency = time.perf_counter() - t0
+            final = attempt == MAX_ATTEMPTS
+            log_run(**common, latency_s=latency, status="failed" if final else "retry",
+                    error=str(exc), attempt=attempt)
+            if final:
+                break
+            wait = _backoff_seconds(attempt, exc)
+            print(f"  [{stage}/{shot_id}] attempt {attempt} failed ({exc}); retrying in {wait:.1f}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+            continue
+        except Exception as exc:  # FatalError or bug: don't retry
+            log_run(**common, latency_s=time.perf_counter() - t0, status="failed",
+                    error=f"{type(exc).__name__}: {exc}", attempt=attempt)
+            raise
+
+        latency = time.perf_counter() - t0
+        if out_path is not None:
+            write_atomic(out_path, data)
+        cost = cost_usd() if callable(cost_usd) else cost_usd
+        rec = log_run(**common, latency_s=latency, cost_usd=cost, status="ok",
+                      cache_hit=False, attempt=attempt)
+        return out_path, rec
+
+    assert last_exc is not None
+    raise last_exc

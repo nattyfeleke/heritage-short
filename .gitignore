@@ -1,0 +1,28 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Generated media and caches (large)
+outputs/
+models/
+checkpoints/
+*.safetensors
+*.ckpt
+*.part
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.flac
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

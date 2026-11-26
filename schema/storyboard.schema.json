@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Heritage Short storyboard",
+  "type": "object",
+  "required": [
+    "title",
+    "logline",
+    "language",
+    "voice",
+    "style_block",
+    "characters",
+    "shots",
+    "end_card"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "title": { "type": "string", "minLength": 1 },
+    "logline": { "type": "string", "minLength": 1 },
+    "language": {
+      "type": "object",
+      "required": ["code", "name"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "BCP-47 code, e.g. am, om, ti, so, sw"
+        },
+        "name": { "type": "string" }
+      }
+    },
+    "voice": {
+      "type": "object",
+      "required": ["model", "voice_name"],
+      "properties": {
+        "model": { "type": "string" },
+        "voice_name": { "type": "string" },
+        "style_instruction": { "type": "string" }
+      }
+    },
+    "style_block": {
+      "type": "string",
+      "minLength": 10,
+      "description": "Appended to every image prompt"
+    },
+    "characters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "description", "seed"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z_]+$" },
+          "description": { "type": "string" },
+          "seed": { "type": "integer" },
+          "reference_image": { "type": "string" }
+        }
+      }
+    },
+    "music": {
+      "type": "object",
+      "properties": {
+        "model": { "type": "string" },
+        "prompt": { "type": "string" },
+        "bpm": { "type": "integer" },
+        "chosen_candidate": { "type": "string" }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "beat",
+          "reason",
+          "duration_s",
+          "framing",
+          "characters",
+          "image_prompt",
+          "motion_prompt",
+          "narration_en",
+          "narration_native",
+          "music_cue",
+          "render"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^s[0-9]{2}$" },
+          "beat": { "type": "string" },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "description": "Why this shot exists"
+          },
+          "duration_s": { "type": "number", "minimum": 3, "maximum": 12 },
+          "framing": {
+            "enum": [
+              "extreme_wide",
+              "wide",
+              "medium",
+              "medium_close_up",
+              "close_up",
+              "extreme_close_up",
+              "insert"
+            ]
+          },
+          "characters": { "type": "array", "items": { "type": "string" } },
+          "image_prompt": { "type": "string", "minLength": 10 },
+          "motion_prompt": { "type": "string" },
+          "narration_en": { "type": "string" },
+          "narration_native": { "type": "string" },
+          "music_cue": { "type": "string" },
+          "render": {
+            "enum": ["video", "kenburns"],
+            "description": "video = Wan 2.2, kenburns = FFmpeg pan/zoom on the keyframe"
+          },
+          "seed": { "type": "integer" }
+        }
+      }
+    },
+    "end_card": {
+      "type": "object",
+      "required": ["text", "duration_s"],
+      "properties": {
+        "text": { "type": "string" },
+        "duration_s": { "type": "number", "minimum": 2 }
+      }
+    }
+  }
+}
