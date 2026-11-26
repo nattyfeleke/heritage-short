@@ -171,8 +171,27 @@ def post_json(
     timeout: float = DEFAULT_TIMEOUT_S,
 ) -> requests.Response:
     """POST JSON; classify failures as RetryableError or FatalError."""
+    return _post(url, headers=headers, json=payload, timeout=timeout)
+
+
+def post_multipart(
+    url: str,
+    *,
+    headers: dict | None = None,
+    fields: dict[str, Any] | None = None,
+    files: dict[str, tuple[str, bytes, str]] | None = None,
+    timeout: float = DEFAULT_TIMEOUT_S,
+) -> requests.Response:
+    """POST multipart/form-data. Text fields are sent as parts too, so the body is
+    multipart even with no files (requests would otherwise urlencode them)."""
+    parts: list[tuple[str, tuple]] = [(k, (None, str(v))) for k, v in (fields or {}).items()]
+    parts += [(k, v) for k, v in (files or {}).items()]
+    return _post(url, headers=headers, files=parts, timeout=timeout)
+
+
+def _post(url: str, *, timeout: float, **kwargs: Any) -> requests.Response:
     try:
-        resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+        resp = requests.post(url, timeout=timeout, **kwargs)
     except (requests.Timeout, requests.ConnectionError) as exc:
         raise RetryableError(f"{type(exc).__name__}: {exc}") from exc
     if resp.status_code == 429 or resp.status_code >= 500:
@@ -310,6 +329,29 @@ def gemini_tts(model: str, voice: str, prompt: str) -> bytes:
         raise FatalError(f"No audio in TTS response: {str(body)[:400]}")
     m = re.search(r"rate=(\d+)", inline.get("mimeType", ""))
     return pcm_to_wav(base64.b64decode(inline["data"]), int(m.group(1)) if m else 24000)
+
+
+def cloudflare_ai_url(model: str) -> str:
+    account = require_env("CLOUDFLARE_ACCOUNT_ID")
+    return f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}"
+
+
+def cloudflare_headers() -> dict:
+    return {"Authorization": f"Bearer {require_env('CLOUDFLARE_API_TOKEN')}"}
+
+
+def cloudflare_image(resp: requests.Response) -> bytes:
+    """Decode {"result": {"image": "<base64>"}} from a Workers AI image model."""
+    try:
+        body = resp.json()
+    except ValueError as exc:
+        raise FatalError(f"Non-JSON Cloudflare response: {resp.text[:300]}") from exc
+    if body.get("success") is False:
+        raise FatalError(f"Cloudflare error: {body.get('errors')}")
+    image = (body.get("result") or {}).get("image")
+    if not image:
+        raise FatalError(f"No image in Cloudflare response: {str(body)[:400]}")
+    return base64.b64decode(image)
 
 
 def wav_duration(path: Path) -> float:
