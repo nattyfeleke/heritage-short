@@ -161,6 +161,41 @@ def log_run(
     return record
 
 
+def append_remote_manifest(records: list[dict], stage: str, source: str) -> tuple[int, int]:
+    """Append manifest lines produced on a remote GPU (Kaggle/Colab) to runs.jsonl.
+
+    Each line keeps its own fields (latency_s, gpu_minutes, seed, ...); the remote time is
+    kept as remote_timestamp. Lines already logged (same run_id, worker, shot_id, phase)
+    are skipped, so importing the same zip twice is harmless. Returns (appended, skipped).
+    """
+    def key(r: dict) -> tuple:
+        return (r.get("run_id"), r.get("worker"), r.get("shot_id"), (r.get("params") or {}).get("phase"))
+
+    seen = set()
+    if RUNS_LOG.exists():
+        for line in RUNS_LOG.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if r.get("run_id"):
+                seen.add(key(r))
+
+    appended = 0
+    for rec in records:
+        if key(rec) in seen:
+            continue
+        core = {k: rec.get(k) for k in ("shot_id", "model", "seed", "latency_s", "status", "error")}
+        extra = {k: v for k, v in rec.items()
+                 if k not in core and k not in ("timestamp", "stage", "cost_usd", "params", "cache_hit")}
+        log_run(stage=stage, cost_usd=rec.get("cost_usd") or 0.0, params=rec.get("params") or {},
+                cache_hit=bool(rec.get("cache_hit")), source=source,
+                remote_timestamp=rec.get("timestamp"), **core, **extra)
+        seen.add(key(rec))
+        appended += 1
+    return appended, len(records) - appended
+
+
 # ----------------------------------------------------------------------- retries
 
 class RetryableError(Exception):
@@ -395,6 +430,14 @@ def wav_duration(path: Path) -> float:
 
 
 # ------------------------------------------------------------------------ ffmpeg
+
+def media_seconds(path: Path) -> float | None:
+    """Duration of an audio/video file, parsed from ffmpeg's header dump (no ffprobe needed)."""
+    import subprocess
+    res = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", str(path)], capture_output=True, text=True)
+    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", res.stderr)
+    return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else None
+
 
 def ffmpeg_exe() -> str:
     """FFMPEG_BIN env var, else ffmpeg on PATH, else the imageio-ffmpeg bundled binary."""

@@ -10,7 +10,7 @@ endif
 
 STAGES := narration keyframes shots music assemble
 
-.PHONY: setup smoke validate $(STAGES) shots-export shots-import radio report film clean-cache
+.PHONY: setup smoke validate $(STAGES) shots-export shots-import music-import radio report film clean-cache
 
 setup: .venv/.installed
 
@@ -25,8 +25,18 @@ validate: setup
 smoke: validate
 	$(PY) pipeline/smoke.py
 
-narration keyframes music: validate
+narration keyframes: validate
 	$(PY) pipeline/$@.py
+
+# music = ACE-Step 1.5 on Colab (notebooks/acestep_music.ipynb). `make music` only reports
+# imported candidates and the chosen one; it never fails (no music -> film without music).
+music: validate
+	$(PY) pipeline/music.py status
+
+# make music-import ZIP=~/Downloads/acestep_music.zip
+music-import: validate
+	@test -n "$(ZIP)" || (echo "usage: make music-import ZIP=path/to/acestep_music.zip" && exit 1)
+	$(PY) pipeline/music.py import "$(ZIP)"
 
 # Narration over a quiet tone on black, timed to the shots -> outputs/radio_cut.mp4
 radio: narration

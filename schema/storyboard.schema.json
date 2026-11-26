@@ -62,7 +62,10 @@
         "model": { "type": "string" },
         "prompt": { "type": "string" },
         "bpm": { "type": "integer" },
-        "chosen_candidate": { "type": "string" }
+        "chosen_candidate": {
+          "type": "string",
+          "description": "File stem in outputs/music/ printed by `music.py import`, e.g. candidate_2-1a2b3c4d"
+        }
       }
     },
     "shots": {

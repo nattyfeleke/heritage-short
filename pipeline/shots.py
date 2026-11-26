@@ -22,16 +22,14 @@ Clip length: Wan 2.2 is trained on ~5 s clips, so frames = min(duration_s * fps,
 from __future__ import annotations
 
 import json
-import re
 import shutil
-import subprocess
 import sys
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 import common
-from common import ffmpeg_exe, input_hash, load_env, load_storyboard, log_run, rel
+from common import append_remote_manifest, input_hash, load_env, load_storyboard, media_seconds, rel
 from keyframes import keyframe_path, shot_seed
 from narration import shot_timings
 
@@ -170,29 +168,6 @@ def cmd_export(board: dict, include_done: bool) -> int:
 
 # --------------------------------------------------------------------- import
 
-def _probe_seconds(path: Path) -> float | None:
-    res = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", str(path)],
-                         capture_output=True, text=True)
-    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", res.stderr)
-    return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else None
-
-
-def _logged_keys() -> set[tuple]:
-    """(run_id, worker, shot_id, phase) already in runs.jsonl, so re-importing a zip
-    doesn't duplicate log lines."""
-    keys = set()
-    if common.RUNS_LOG.exists():
-        for line in common.RUNS_LOG.read_text(encoding="utf-8").splitlines():
-            try:
-                r = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if r.get("run_id"):
-                keys.add((r["run_id"], r.get("worker"), r.get("shot_id"),
-                          (r.get("params") or {}).get("phase")))
-    return keys
-
-
 def cmd_import(board: dict, zip_path: Path) -> int:
     if not zip_path.exists():
         sys.exit(f"{zip_path} not found")
@@ -229,25 +204,11 @@ def cmd_import(board: dict, zip_path: Path) -> int:
             with z.open(member) as src, open(tmp, "wb") as dst:
                 shutil.copyfileobj(src, dst)
             tmp.replace(dest)
-            secs = _probe_seconds(dest)
+            secs = media_seconds(dest)
             imported.append(f"{sid} -> {dest.name}" + (f" ({secs:.2f}s)" if secs else ""))
 
-    # Append every manifest line (clips, model load, prompt encoding) to runs.jsonl once.
-    seen, appended = _logged_keys(), 0
-    for rec in manifest:
-        key = (rec.get("run_id"), rec.get("worker"), rec.get("shot_id"),
-               (rec.get("params") or {}).get("phase"))
-        if key in seen:
-            continue
-        fields = {k: rec.get(k) for k in ("shot_id", "model", "params", "seed", "latency_s",
-                                          "status", "cache_hit", "error")}
-        extra = {k: v for k, v in rec.items()
-                 if k not in fields and k not in ("timestamp", "stage", "cost_usd")}
-        fields.update(params=fields["params"] or {}, cache_hit=bool(fields["cache_hit"]))
-        log_run(stage=STAGE, cost_usd=rec.get("cost_usd") or 0.0, source="kaggle",
-                remote_timestamp=rec.get("timestamp"), **fields, **extra)
-        seen.add(key)
-        appended += 1
+    # Every manifest line (clips, model load, prompt encoding) goes to runs.jsonl once.
+    appended, _ = append_remote_manifest(manifest, STAGE, source="kaggle")
 
     for label, items in (("imported", imported), ("already present", already),
                          ("STALE, not imported", stale), ("failed on Kaggle", failed)):

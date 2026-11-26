@@ -54,6 +54,7 @@ What each service actually receives:
 | Gemini TTS (Google)      | The Amharic narration line only (`narration_native`); it says "my mother", never a name.       |
 | FLUX.2 (Cloudflare)      | Text prompts with role labels (`mom`, `dad`, `narrator`) and generic descriptions (age range, clothing); AI-generated reference sheets as input images. No real photos. |
 | Kaggle (notebook, private dataset) | `shots_job.zip`: the AI-generated keyframes and the same text prompts (role labels + generic descriptions). The Wan model is downloaded from Hugging Face; nothing is uploaded there. |
+| Google Colab (music notebook) | `storyboard.json` is uploaded, but only `music.prompt` and `music.bpm` are read; the file also contains the narration lines (no names). Output: instrumental audio only. |
 | `runs.jsonl` (committed) | The same prompts and parameters as above; contains no names, photos or locations.              |
 
 Radio cut for feedback is sent privately to family members only.
@@ -64,7 +65,7 @@ Radio cut for feedback is sent privately to family members only.
 | ------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------- |
 | Keyframes    | FLUX.2 [dev] via Cloudflare Workers AI          | Cloudflare Workers AI terms; FLUX.2 [dev] model licence from Black Forest Labs (TODO: verify output terms) | Personal / family film, non-commercial       |
 | Moving shots | Wan 2.2 TI2V-5B                                 | Apache 2.0                                                                                       | Personal / family film                       |
-| Music        | ACE-Step 1.5                                    |                                                                                                  | Commercial use allowed                       |
+| Music        | ACE-Step 1.5 (turbo DiT + 1.7B LM, via Colab)   | MIT                                                                                              | Commercial use allowed                       |
 | Narration    | Gemini 3.8 Flash TTS (stock voice)              | Gemini API terms                                                                                 | Personal / family film                       |
 | Assembly     | FFmpeg (bundled via `imageio-ffmpeg`)           | LGPL/GPL                                                                                         | Tool only; no licence on the output          |
 
