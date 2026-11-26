@@ -12,9 +12,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import base64
+import io
 import random
+import re
+import shutil
 import sys
 import time
+import wave
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -98,6 +103,14 @@ def cache_path(stage: str, shot_id: str, inputs: Any, ext: str) -> Path:
     return path
 
 
+def rel(path: Path) -> str:
+    """Repo-relative POSIX path for logs/manifests (absolute if outside the repo)."""
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.resolve().as_posix()
+
+
 def write_atomic(path: Path, data: bytes) -> None:
     tmp = path.with_suffix(path.suffix + ".part")
     tmp.write_bytes(data)
@@ -164,7 +177,12 @@ def post_json(
         raise RetryableError(f"{type(exc).__name__}: {exc}") from exc
     if resp.status_code == 429 or resp.status_code >= 500:
         err = RetryableError(f"HTTP {resp.status_code}: {resp.text[:300]}")
-        err.retry_after = resp.headers.get("Retry-After")  # type: ignore[attr-defined]
+        # Retry-After header, or Gemini's "retryDelay": "37s" in the error body.
+        retry_after = resp.headers.get("Retry-After")
+        if not retry_after:
+            m = re.search(r'"retryDelay":\s*"(\d+(?:\.\d+)?)s"', resp.text)
+            retry_after = m.group(1) if m else None
+        err.retry_after = retry_after  # type: ignore[attr-defined]
         raise err
     if resp.status_code >= 400:
         raise FatalError(f"HTTP {resp.status_code}: {resp.text[:500]}")
@@ -239,3 +257,78 @@ def run_model(
 
     assert last_exc is not None
     raise last_exc
+
+
+# ------------------------------------------------------------------------ gemini
+
+GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
+def gemini_generate(model: str, payload: dict, timeout: float = DEFAULT_TIMEOUT_S) -> dict:
+    resp = post_json(
+        f"{GEMINI_BASE}/{model}:generateContent",
+        headers={"x-goog-api-key": require_env("GEMINI_API_KEY")},
+        payload=payload,
+        timeout=timeout,
+    )
+    return resp.json()
+
+
+def gemini_first_part(body: dict) -> dict:
+    try:
+        return body["candidates"][0]["content"]["parts"][0]
+    except (KeyError, IndexError) as exc:
+        raise FatalError(f"Unexpected Gemini response: {str(body)[:400]}") from exc
+
+
+def pcm_to_wav(pcm: bytes, rate: int, channels: int = 1, sampwidth: int = 2) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(channels)
+        w.setsampwidth(sampwidth)
+        w.setframerate(rate)
+        w.writeframes(pcm)
+    return buf.getvalue()
+
+
+def tts_prompt(style_instruction: str, text: str) -> str:
+    """Style instruction, blank line, then the line to speak."""
+    return f"{style_instruction.strip()}\n\n{text.strip()}" if style_instruction else text.strip()
+
+
+def gemini_tts(model: str, voice: str, prompt: str) -> bytes:
+    """One Gemini TTS call; returns a WAV file (the API returns raw 16-bit PCM)."""
+    body = gemini_generate(model, {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
+        },
+    })
+    inline = gemini_first_part(body).get("inlineData") or {}
+    if "data" not in inline:
+        raise FatalError(f"No audio in TTS response: {str(body)[:400]}")
+    m = re.search(r"rate=(\d+)", inline.get("mimeType", ""))
+    return pcm_to_wav(base64.b64decode(inline["data"]), int(m.group(1)) if m else 24000)
+
+
+def wav_duration(path: Path) -> float:
+    with wave.open(str(path)) as w:
+        return w.getnframes() / w.getframerate()
+
+
+# ------------------------------------------------------------------------ ffmpeg
+
+def ffmpeg_exe() -> str:
+    """FFMPEG_BIN env var, else ffmpeg on PATH, else the imageio-ffmpeg bundled binary."""
+    explicit = os.environ.get("FFMPEG_BIN", "").strip()
+    if explicit:
+        return explicit
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception as exc:
+        sys.exit(f"ffmpeg not found (PATH, FFMPEG_BIN or imageio-ffmpeg): {exc}")
