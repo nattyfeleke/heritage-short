@@ -10,7 +10,7 @@ endif
 
 STAGES := narration keyframes shots music assemble
 
-.PHONY: setup smoke validate $(STAGES) shots-export shots-import music-import radio report costs fonts keyframes-soft film-mark last-run film clean-cache
+.PHONY: setup smoke validate $(STAGES) shots-export shots-import music-import radio report costs loudness fonts keyframes-soft film-mark last-run film clean-cache
 
 setup: .venv/.installed
 
@@ -76,6 +76,7 @@ assemble: validate fonts
 # Narration failing does stop it. No recursive $(MAKE), so it works with any make on Windows.
 film: setup fonts film-mark validate narration keyframes-soft shots music assemble
 	@$(PY) pipeline/report_runs.py --since-mark
+	-@$(PY) pipeline/check_loudness.py
 	@echo "Film: outputs/final/film_9x16.mp4 + film_16x9.mp4"
 
 # Re-print the summary of the last `make film` (no model calls)
@@ -96,6 +97,10 @@ report: setup
 # COSTS.md from runs.jsonl + pricing.json (latency, GPU-minutes, list-price equivalents)
 costs: setup
 	$(PY) pipeline/report_runs.py --costs-md COSTS.md
+
+# Loudness of the delivered films (after AAC): -14 LUFS +-1, true peak <= -1.5 dBTP
+loudness: setup
+	$(PY) pipeline/check_loudness.py
 
 clean-cache:
 	rm -rf outputs

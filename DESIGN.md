@@ -49,10 +49,24 @@ Sent `outputs/radio_cut.mp4` (82 s, narration only) separately to each person wi
 
 **Against the risks predicted before testing (ETHICS.md):** nobody mentioned pronunciation or the reported speech in s05–s06; Dad didn't correct any facts; and the empty-chair worry didn't land — my sister felt *included* by the Sunday ending. The confusion that did come up (timeline and distance) wasn't on that list.
 
-## User test 2: near-final cut (date/time: \_\_\_\_)
+## User test 2: first picture cut (date/time: TODO when sent)
 
-| Who | Relation | What they said | What I changed |
-| --- | -------- | -------------- | -------------- |
-|     |          |                |                |
-|     |          |                |                |
-|     |          |                |                |
+**What's being tested:** `outputs/final/film_9x16.mp4` as built at 14:48 UTC: 82 s, all 11 illustrated keyframes with slow Ken Burns moves, English subtitles, the Amharic end card, and no music yet. It still has the **old** s01/s07/s09 narration, because the E-004 lines can't be voiced until the TTS quota resets. So this test is about the **pictures**; the timeline fix gets its own check (user test 3) once the new lines are voiced.
+
+**Who:** the same three as test 1 (Dad, sister, cousin), so answers can be compared. Sent privately, one by one, as in test 1, to be watched on their phone.
+
+**Message to send** (same words to each):
+
+> Here's the film with pictures now (about 1.5 min, watch it on your phone with sound). The pictures are AI paintings, not photos. Four quick questions:
+> 1. What did you feel at the end?
+> 2. Was anything confusing?
+> 3. Does anyone or anything look wrong, or not like us? (faces, ages, places)
+> 4. Could you read the subtitles easily on your phone?
+
+**What I'll look for** (predictions, to check against the answers): Mom looking older in s10 than in s03 (seen in the keyframes, EXPERIMENTS E-005); the s08 cake shot reading as odd (Dad crouching under the shelf); subtitles too small or too fast on short shots (s02 is 5 s).
+
+| Who | Relation | What they said (quoted as given) | What I changed |
+| --- | -------- | -------------------------------- | -------------- |
+| Dad | Father (in the film) | TODO | |
+| Sister | Sister (mentioned, not shown) | TODO | |
+| Cousin | Cousin (not in the film) | TODO | |

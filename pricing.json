@@ -1,33 +1,66 @@
 {
-  "_comment": "Unit prices for COSTS.md (make costs). null = unknown: fill in from the source and re-run. status: ok | verify | TODO.",
+  "_comment": "Unit prices for COSTS.md (make costs). Paid list prices, checked on the date given; free tiers were used, so these only produce list-price equivalents. status: ok | verify.",
   "cloudflare_usd_per_1k_neurons": {
     "value": 0.011,
-    "status": "verify",
+    "status": "ok",
+    "checked": "2026-11-26",
     "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
-    "note": "Workers AI price beyond the free 10,000 neurons/day."
+    "note": "\"priced at $0.011 per 1,000 Neurons\"; 10,000 neurons/day free, reset 00:00 UTC."
   },
-  "flux2_dev_neurons_per_image": {
-    "value": null,
-    "status": "TODO",
+  "flux2_dev_neurons_per_output_tile_step": {
+    "value": 37.5,
+    "status": "ok",
+    "checked": "2026-11-26",
     "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
-    "note": "Neurons for one @cf/black-forest-labs/flux-2-dev image at 704x1280, 20 steps. Until filled, COSTS.md uses the estimate observed in runs.jsonl."
+    "note": "@cf/black-forest-labs/flux-2-dev: \"37.50 neurons per output 512x512 tile, per step\" ($0.00041)."
+  },
+  "flux2_dev_neurons_per_input_tile_step": {
+    "value": 18.75,
+    "status": "ok",
+    "checked": "2026-11-26",
+    "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    "note": "@cf/black-forest-labs/flux-2-dev: \"18.75 neurons per input 512x512 tile, per step\" ($0.00021). Each reference image is uploaded at <=496 px, i.e. 1 tile."
+  },
+  "flux1_schnell_neurons_per_tile": {
+    "value": 4.8,
+    "status": "ok",
+    "checked": "2026-11-26",
+    "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    "note": "@cf/black-forest-labs/flux-1-schnell: \"4.80 neurons per 512x512 tile\" (smoke test only)."
+  },
+  "flux1_schnell_neurons_per_step": {
+    "value": 9.6,
+    "status": "ok",
+    "checked": "2026-11-26",
+    "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    "note": "@cf/black-forest-labs/flux-1-schnell: \"9.60 neurons per step\"."
   },
   "gemini_tts_usd_per_1m_audio_tokens": {
-    "value": null,
-    "status": "TODO",
+    "value": 9.0,
+    "status": "ok",
+    "checked": "2026-11-26",
     "source": "https://ai.google.dev/gemini-api/docs/pricing",
-    "note": "Paid-tier output price for the TTS model in storyboard.voice.model."
+    "note": "gemini-3.8-flash-tts paid tier output: $9.00 (audio) per 1M tokens through 2026-12-31; $18.00 from 2027-01-01."
+  },
+  "gemini_tts_usd_per_1m_text_tokens": {
+    "value": 0.5,
+    "status": "ok",
+    "checked": "2026-11-26",
+    "source": "https://ai.google.dev/gemini-api/docs/pricing",
+    "note": "gemini-3.8-flash-tts paid tier input: $0.50 (text) per 1M tokens through 2026-12-31; $1.00 from 2027-01-01."
   },
   "gemini_tts_audio_tokens_per_second": {
-    "value": null,
-    "status": "TODO",
+    "value": 25,
+    "status": "ok",
+    "checked": "2026-11-26",
     "source": "https://ai.google.dev/gemini-api/docs/pricing",
-    "note": "How many output tokens one second of generated speech counts as."
+    "note": "\"Audio tokens correspond to 25 tokens per second of audio.\""
   },
   "gpu_usd_per_hour": {
-    "value": null,
-    "status": "TODO",
-    "source": "",
-    "note": "On-demand price of one rented GPU comparable to a Kaggle/Colab T4 (used for Wan 2.2 and ACE-Step GPU-minutes)."
+    "value": 0.35,
+    "status": "ok",
+    "checked": "2026-11-26",
+    "source": "https://cloud.google.com/products/compute/gpus-pricing",
+    "note": "Google Compute Engine NVIDIA T4, on-demand, us-west1, per GPU-hour (the Kaggle/Colab GPU). Kaggle's 2xT4 = 2 GPU-hours per wall-clock hour."
   }
 }

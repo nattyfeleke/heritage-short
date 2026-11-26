@@ -68,7 +68,9 @@ END_CARD = {  # first paragraph large, the rest small
     "16x9": {"big": 68, "small": 36, "width": 0.70},
 }
 
-LOUDNESS = {"I": -14.0, "TP": -1.5, "LRA": 11.0}
+# TP is set 2 dB below the -1.5 dBTP delivery target because the AAC encode adds 1.9-2.7 dB of
+# true peak (E-011): -3.5 on the WAV mix measures -1.8 dBTP in the final .mp4.
+LOUDNESS = {"I": -14.0, "TP": -3.5, "LRA": 11.0}
 MUSIC_BED_DB = -8.0   # music level before ducking
 DUCK = "threshold=0.02:ratio=8:attack=20:release=450:makeup=1"
 

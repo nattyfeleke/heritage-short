@@ -173,7 +173,8 @@
       "narration_en": "When she opened the door, she did not say anything for a long moment.",
       "narration_native": "በሩን ስትከፍት ለረጅም ጊዜ ምንም ማለት አልቻለችም።",
       "music_cue": "full swell, then hold",
-      "render": "video"
+      "render": "video",
+      "crop_focus_y": 0.5
     },
     {
       "id": "s11",
@@ -187,7 +188,8 @@
       "narration_en": "Sunday will still come, and we will celebrate again, all of us. But that night was ours.",
       "narration_native": "እሁድ ይመጣል፤ ሁላችንም እንደገና እናከብራለን። ያ ምሽት ግን የእኛ ነበር።",
       "music_cue": "gentle resolve, fade",
-      "render": "video"
+      "render": "video",
+      "crop_focus_y": 0.5
     }
   ],
   "end_card": {

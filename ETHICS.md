@@ -4,16 +4,20 @@
 
 The film depicts my mother and father (as illustrated characters, not generated from their photos) and mentions my sister. **Consent must be recorded here before generating anything of them.**
 
-**Status:** Mom and Dad gave verbal consent by phone call. No written record yet (see note below the table). Sister: not yet recorded.
+**Status:** Mom and Dad both gave verbal consent on one phone call on 2026-11-26. My sister is mentioned but not shown, named or voiced, so she isn't identifiable to anyone outside the family (reasoning below). Audience covered: the family group chat and my course reviewers. **Any public post needs a new ask first** (see below).
 
 | Person | Shown / voiced / mentioned                           | What they agreed to                                                        | How (call, message, in person) | Date & time               | Evidence kept                  |
 | ------ | ---------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------ | ------------------------- | ------------------------------ |
-| Mom    | Shown (illustrated), words paraphrased in narration  | Everything I described for the film (blanket consent, no limits given)     | Phone call                     | TODO: date & time of call | None (verbal only)             |
-| Dad    | Shown (illustrated)                                  | Everything I described for the film (blanket consent, no limits given)     | Phone call                     | TODO: date & time of call | None (verbal only)             |
-| Sister | Mentioned, not shown                                 |                     |                                |             |               |
-| Me     | Shown (illustrated), narration via a stock TTS voice | Self                | n/a                            |             | n/a           |
+| Mom    | Shown (illustrated), words paraphrased in narration  | Everything I described for the film (blanket consent, no limits given)     | Phone call (same call as Dad)  | 2026-11-26, between 12:15 and 12:43 UTC (15:15–15:43 EAT) | Verbal; noted in my project log at 12:43 UTC ("they allowed") |
+| Dad    | Shown (illustrated)                                  | Everything I described for the film (blanket consent, no limits given)     | Phone call (same call as Mom)  | 2026-11-26, between 12:15 and 12:43 UTC (15:15–15:43 EAT) | Verbal; noted in my project log at 12:43 UTC |
+| Sister | Mentioned in one line (s04: "My sister was abroad, flying back on Sunday."); not shown, named or voiced | Not asked: not identifiable (see below) | n/a | n/a | n/a |
+| Me     | Shown (illustrated), narration via a stock TTS voice | Self                | n/a                            | n/a         | n/a           |
+
+The time window: I started asking at 12:15 UTC and recorded both answers at 12:43 UTC, so the call fell between the two. Exact minute not noted.
 
 No real voice is cloned. All narration uses a stock Gemini TTS voice.
+
+**Why my sister isn't identifiable:** she appears only as the words "my sister" in one narration line and its subtitle. She has no illustrated character, no name, no voice and no location; the empty chair in s04/s11 is an object, not a likeness. Only people who already know our family can tell who "my sister" is, and the agreed audience is that family. No data about her goes to any model (the TTS receives the Amharic line, which says "እህቴ", "my sister"). She watched the radio cut in user test 1 and said the Sunday ending made her feel "included". **Before any public post** (e.g. social media) I will ask her, Mom and Dad again, by message, and record it here, because the consent above covers family and course reviewers only.
 
 **Note on evidence:** consent was given verbally, so there is no screenshot. To have a record, a short follow-up message ("Thanks for saying yes on the call to the film: illustrated, not your real face, narration by a computer voice, shared with family and my course") with their reply screenshotted would cover it. They can still withdraw or ask for changes at any time; if they do, the affected files are deleted.
 
@@ -29,7 +33,7 @@ Sent separately to Mom and Dad, by message, so the reply can be screenshotted:
 - Who will see it: the family group chat and my course instructors (add any public posting here before asking).
 - They can say no, or ask for changes, now or later.
 
-Sister: mentioned only ("abroad, back on Sunday"). A one-line check with her is planned even though she is not shown.
+Sister: mentioned only ("abroad, back on Sunday"), not identifiable outside the family; asked before any public posting.
 
 ### Generated before consent was recorded
 
@@ -41,7 +45,7 @@ On 2026-11-26, while building the pipeline, these were generated **before** the 
 | Reference sheets of Mom and Dad        | `ref_mom`, `ref_dad`      | 11:16 – 11:17 |
 | Keyframes showing Mom or Dad           | s03, s05, s07, s08, s10   | 11:17 – 11:20 |
 
-None of this has been shared beyond the radio cut test. Mom and Dad have since agreed by phone (table above), so generation continues. **If either later withdraws or asks for changes, the affected files in `outputs/` are deleted and nothing of them is regenerated.**
+None of this has been shared beyond the radio cut test. Mom and Dad agreed by phone between 12:15 and 12:43 UTC (table above); everything generated after that (the portrait references and keyframes from 13:17 UTC, lines 133–149) is covered. **If either later withdraws or asks for changes, the affected files in `outputs/` are deleted and nothing of them is regenerated.**
 
 ## Private data
 
@@ -63,7 +67,7 @@ Radio cut for feedback is sent privately to family members only.
 
 | Component    | Model / tool                                    | Licence / terms                                                                                  | Output use                                   |
 | ------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| Keyframes    | FLUX.2 [dev] via Cloudflare Workers AI          | Cloudflare Workers AI terms; FLUX.2 [dev] model licence from Black Forest Labs (TODO: verify output terms) | Personal / family film, non-commercial       |
+| Keyframes    | FLUX.2 [dev] via Cloudflare Workers AI          | Cloudflare Workers AI terms (Cloudflare serves the model); FLUX [dev] Non-Commercial License v2.0 from Black Forest Labs: BFL claims no ownership of outputs, outputs aren't derivatives and may be used for any purpose except training a competing model (checked 2026-11-26, [licence](https://huggingface.co/black-forest-labs/FLUX.2-dev/blob/main/LICENSE.txt)) | Personal / family film, non-commercial       |
 | Moving shots | Wan 2.2 TI2V-5B                                 | Apache 2.0                                                                                       | Personal / family film                       |
 | Music        | ACE-Step 1.5 (turbo DiT + 1.7B LM, via Colab)   | MIT                                                                                              | Commercial use allowed                       |
 | Narration    | Gemini 3.8 Flash TTS (stock voice)              | Gemini API terms                                                                                 | Personal / family film                       |

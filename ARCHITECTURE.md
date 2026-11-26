@@ -132,7 +132,7 @@ Colab music works the same way without an export step: the notebook reads `music
 
 - **Timing:** shot durations come from `narration.shot_timings` (planned, extended to fit narration). Each narration clip starts 0.25 s into its shot.
 - **Crossfades:** 0.4 s, with offsets equal to each shot's start time. Every segment is rendered 0.4 s longer, so the overlap never shifts narration sync.
-- **Audio:** narration, plus the chosen music ducked with `sidechaincompress` (measured ≈7.6 dB under speech on a test bed), then two-pass `loudnorm` to −14 LUFS / −1.5 dBTP. One mix is shared by both formats.
+- **Audio:** narration, plus the chosen music ducked with `sidechaincompress` (measured ≈7.6 dB under speech on a test bed), then two-pass `loudnorm` to −14 LUFS / −3.5 dBTP on the WAV mix, which leaves headroom for the 1.9–2.7 dB of true peak the AAC encode adds, so the delivered .mp4 stays under −1.5 dBTP (EXPERIMENTS E-011). One mix is shared by both formats.
 - **Subtitles:** `film.en.srt` is the deliverable. They are burned in from an ASS file built from the same cues with PlayRes = frame size, so font size and safe margins are exact pixels per format (9:16: 72 px text, 260 px bottom margin).
 - **End card:** Noto Sans Ethiopic (covers Ethiopic and Latin) via `drawtext`. Fonts are copied to `outputs/assemble/fonts/` and referenced by short relative paths; long relative font paths make `drawtext` render wrong glyphs (FAILURES F-009).
 - **Speed:** first build ≈10 min on a laptop CPU; with nothing changed ≈5 s.
