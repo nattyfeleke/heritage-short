@@ -118,8 +118,8 @@ def flux_call(cfg: dict, prompt: str, seed: int, width: int, height: int,
             "steps": cfg["steps"],
         })
     else:
-        resp = post_json(url, headers=headers,
-                         payload={"prompt": prompt, "steps": cfg["steps"], "seed": seed})
+        # flux-1-schnell: prompt + steps only (sending "seed" is rejected with HTTP 400).
+        resp = post_json(url, headers=headers, payload={"prompt": prompt, "steps": cfg["steps"]})
     return _to_png(cloudflare_image(resp))
 
 

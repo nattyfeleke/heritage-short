@@ -10,13 +10,12 @@ Prompts are generic on purpose: no real names, photos or locations.
 
 from __future__ import annotations
 
-import base64
 import os
 import sys
 
 from common import (
-    FatalError, cache_path, gemini_first_part, gemini_generate, gemini_tts, load_env,
-    load_storyboard, post_json, require_env, run_model, wav_duration,
+    cache_path, cloudflare_ai_url, cloudflare_headers, cloudflare_image, gemini_first_part,
+    gemini_generate, gemini_tts, load_env, load_storyboard, post_json, run_model, wav_duration,
 )
 
 STAGE = "smoke"
@@ -59,28 +58,18 @@ def smoke_tts(board: dict) -> dict:
 
 
 def smoke_flux(board: dict) -> dict:
-    account = require_env("CLOUDFLARE_ACCOUNT_ID")
-    token = require_env("CLOUDFLARE_API_TOKEN")
     model = os.environ.get("CLOUDFLARE_FLUX_MODEL", "@cf/black-forest-labs/flux-1-schnell")
-    seed = 1101
     prompt = f"a cup of tea on a wooden table by a window, morning light, {board['style_block']}"
+    # flux-1-schnell accepts only prompt + steps; it rejects "seed" with HTTP 400.
     params = {"prompt": prompt, "steps": 4}
 
     def call() -> bytes:
-        resp = post_json(
-            f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}",
-            headers={"Authorization": f"Bearer {token}"},
-            payload={**params, "seed": seed},
-        )
-        body = resp.json()
-        image = (body.get("result") or {}).get("image")
-        if not image:
-            raise FatalError(f"No image in Cloudflare response: {str(body)[:400]}")
-        return base64.b64decode(image)
+        resp = post_json(cloudflare_ai_url(model), headers=cloudflare_headers(), payload=params)
+        return cloudflare_image(resp)
 
-    out = cache_path(STAGE, "flux", {"model": model, "seed": seed, **params}, "jpg")
+    out = cache_path(STAGE, "flux", {"model": model, **params}, "jpg")
     path, rec = run_model(call, stage=STAGE, shot_id="flux", model=model, params=params,
-                          seed=seed, out_path=out, force=True)
+                          out_path=out, force=True)
     print(f"  flux -> {path.relative_to(path.parents[2])} ({path.stat().st_size // 1024} KB)")
     return rec
 

@@ -1,0 +1,82 @@
+# FAILURES
+
+Things that broke, and what I did about it. `python pipeline/report_runs.py --errors` lists
+every distinct error in `runs.jsonl` with counts.
+
+## Template
+
+```markdown
+## F-XXX: <short title>
+
+- **Date / stage:** YYYY-MM-DD HH:MM (UTC), <stage> (<shot ids>)
+- **What broke:** What I saw (symptom).
+- **Error:** Exact message (and runs.jsonl lines).
+- **What I tried:** Attempts, in order, including the ones that didn't work.
+- **Fix / workaround:** What resolved it (commit/file), or what's still open.
+```
+
+---
+
+## F-001: TTS spoke the English style instruction
+
+- **Date / stage:** 2026-11-26 10:58 (UTC), narration (s01–s11)
+- **What broke:** Every clip started with "Read in Amharic. Warm, intimate, unhurried…" read aloud before the Amharic line. Clips were 15–21 s, every shot got stretched and the radio cut ran ~197 s.
+- **Error:** None: all calls returned `ok` (runs.jsonl lines 3–15). Found by listening.
+- **What I tried:** Checked clip durations in `outputs/narration/timing.json`: 10 of 11 were far longer than the line.
+- **Fix / workaround:** Send only `narration_native` to TTS; prompt format added to the cache key so all clips regenerated. See E-001.
+
+## F-002: Gemini text model overloaded (smoke)
+
+- **Date / stage:** 2026-11-26 10:39 (UTC), smoke (text)
+- **What broke:** Smoke test stalled on the text check.
+- **Error:** `HTTP 503: This model is currently experiencing high demand…` (5 attempts across runs).
+- **What I tried:** Retries with backoff (worked as designed, but all attempts failed).
+- **Fix / workaround:** Open: transient on Google's side. Re-run later or set `GEMINI_TEXT_MODEL` to another model in `.env`.
+
+## F-003: Gemini TTS per-minute quota
+
+- **Date / stage:** 2026-11-26 10:58 and 11:53 (UTC), narration (s04, s05, s06, s08)
+- **What broke:** Some shots needed retries; s04 used all 3 attempts and failed in one run.
+- **Error:** `HTTP 429: You exceeded your current quota…` (8 lines between 8 and 74).
+- **What I tried:** Retry honours Gemini's `retryDelay` (~60 s waits). Re-ran the stage; finished clips came from the cache.
+- **Fix / workaround:** Re-run fills only the missing clips. Free-tier TTS allows only a few requests per minute.
+
+## F-004: Gemini API key rejected
+
+- **Date / stage:** 2026-11-26 11:56 (UTC), narration (s04–s11)
+- **What broke:** 8 shots failed in one second.
+- **Error:** `HTTP 401: API key not valid. Please pass a valid API key.` (reason `ACCESS_TOKEN_TYPE_UNSUPPORTED`, lines 58–65).
+- **What I tried:**
+- **Fix / workaround:** Calls succeeded again from 11:56:44. (Fill in what changed in `.env`.)
+
+## F-005: Cloudflare daily free allocation used up
+
+- **Date / stage:** 2026-11-26 11:20 (UTC), keyframes (s11)
+- **What broke:** s11 keyframe never generated; s11 is the only missing keyframe.
+- **Error:** `HTTP 429: you have used up your daily free allocation of 10,000 neurons…` (code 4006, lines 30–47). Preceded by one `HTTP 500: Internal server error`.
+- **What I tried:** Re-ran; the retries were pointless because the limit is per day.
+- **Fix / workaround:** Code 4006 is now treated as fatal (no retries). Re-run `keyframes.py s11` after the daily reset. FLUX.2 [dev] uses roughly the whole daily allocation for 3 reference sheets + 10 keyframes, so iterate on single shots.
+
+## F-006: flux-1-schnell rejects `seed`
+
+- **Date / stage:** 2026-11-26 12:02 (UTC), smoke (flux)
+- **What broke:** Smoke FLUX check failed.
+- **Error:** `HTTP 400: Bad input: Error: Additional or unevaluated properties '/seed' at '/' not allowed` (line 94).
+- **What I tried:** Checked Cloudflare's docs: schnell's schema has only `prompt` and `steps`.
+- **Fix / workaround:** Removed `seed` from the schnell requests (`smoke.py`, and the non-FLUX.2 fallback in `keyframes.py`).
+
+## F-007: Stage run with the system Python
+
+- **Date / stage:** 2026-11-26, keyframes
+- **What broke:** `python pipeline/keyframes.py ref` crashed.
+- **Error:** `ModuleNotFoundError: No module named 'jsonschema'` (system Python 3.14 has no project deps). Also `ref` vs `refs`.
+- **What I tried:** Ran with `.venv/Scripts/python.exe`.
+- **Fix / workaround:** `common.py` now prints which Python is running and how to use the venv; `ref` is accepted as an alias.
+
+## F-008: `make` not on PATH (Windows)
+
+- **Date / stage:** 2026-11-26, all
+- **What broke:** `make` not found in Git Bash.
+- **Error:** `make: command not found`
+- **What I tried:** Found GnuWin32 make at `C:\Program Files (x86)\GnuWin32\bin\make.exe`; it runs the Makefile as written.
+- **Fix / workaround:** Add that folder to PATH, or call it by full path.

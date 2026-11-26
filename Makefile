@@ -10,7 +10,7 @@ endif
 
 STAGES := narration keyframes shots music assemble
 
-.PHONY: setup smoke validate $(STAGES) radio film clean-cache
+.PHONY: setup smoke validate $(STAGES) radio report film clean-cache
 
 setup: .venv/.installed
 
@@ -44,6 +44,10 @@ assemble: narration keyframes music
 film: narration keyframes music
 	-$(MAKE) shots
 	$(MAKE) assemble
+
+# Per-stage summary of runs.jsonl (calls, cache hits, failures, latency)
+report: setup
+	$(PY) pipeline/report_runs.py --errors
 
 clean-cache:
 	rm -rf outputs
