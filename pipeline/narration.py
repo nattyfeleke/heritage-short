@@ -1,8 +1,10 @@
 """Stage: narration. One Gemini TTS clip per shot, in the storyboard language (Amharic).
 
-Sends shots[].narration_native to Gemini TTS with voice.style_instruction.
-Cache: outputs/narration/<shot_id>-<hash8>.wav, hash = line + voice settings
-(voice name, TTS model, style instruction). Existing files are skipped.
+Sends ONLY shots[].narration_native (the Amharic line) to Gemini TTS. Any English
+direction in the prompt (e.g. voice.style_instruction) gets read aloud by the TTS
+model, so it is not sent; the voice is chosen via voice.voice_name instead.
+Cache: outputs/narration/<shot_id>-<hash8>.wav, hash = line + voice name + TTS model
++ prompt format. Existing files are skipped.
 
 After generating, each clip is measured. If it is longer than duration_s - 0.5
 the shot is extended to fit (clip + 0.5 s) and a warning is printed; narration is
@@ -21,13 +23,14 @@ from pathlib import Path
 
 import common
 from common import (
-    cache_path, gemini_tts, load_env, load_storyboard, run_model, tts_prompt, wav_duration,
+    cache_path, gemini_tts, load_env, load_storyboard, run_model, wav_duration,
 )
 
 STAGE = "narration"
 FALLBACK_VOICE = "Kore"
 LEAD_IN_S = 0.25   # silence before the line starts within its shot
 FIT_MARGIN_S = 0.5  # clip must be <= duration_s - FIT_MARGIN_S, else the shot is extended
+PROMPT_FORMAT = "native_text_only"  # part of the cache key; bump if the prompt changes
 
 
 def voice_settings(board: dict) -> dict:
@@ -40,7 +43,7 @@ def voice_settings(board: dict) -> dict:
     return {
         "model": os.environ.get("GEMINI_TTS_MODEL") or v["model"],
         "voice": voice,
-        "style_instruction": v.get("style_instruction", ""),
+        "prompt_format": PROMPT_FORMAT,
     }
 
 
@@ -99,10 +102,9 @@ def generate(board: dict, voice: dict, only: set[str] | None = None) -> list[str
             print(f"[{shot['id']}] no narration, skipped")
             continue
         inputs = narration_inputs(shot, voice)
-        prompt = tts_prompt(voice["style_instruction"], inputs["text"])
         try:
             path, rec = run_model(
-                lambda: gemini_tts(voice["model"], voice["voice"], prompt),
+                lambda: gemini_tts(voice["model"], voice["voice"], inputs["text"]),
                 stage=STAGE, shot_id=shot["id"], model=voice["model"], params=inputs,
                 out_path=out,
             )

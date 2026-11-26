@@ -16,7 +16,7 @@ import sys
 
 from common import (
     FatalError, cache_path, gemini_first_part, gemini_generate, gemini_tts, load_env,
-    load_storyboard, post_json, require_env, run_model, tts_prompt, wav_duration,
+    load_storyboard, post_json, require_env, run_model, wav_duration,
 )
 
 STAGE = "smoke"
@@ -46,11 +46,10 @@ def smoke_tts(board: dict) -> dict:
     voice = os.environ.get("GEMINI_TTS_VOICE", "Kore")
     # Short generic Amharic line ("Hello, this is a voice test.") to check am support.
     text = "ሰላም፣ ይህ የድምፅ ሙከራ ነው።"
-    style = board["voice"].get("style_instruction", "")
-    params = {"text": text, "voice": voice, "style_instruction": style}
+    params = {"text": text, "voice": voice}  # text only: instructions get read aloud
 
     def call() -> bytes:
-        return gemini_tts(model, voice, tts_prompt(style, text))
+        return gemini_tts(model, voice, text)
 
     out = cache_path(STAGE, "tts", {"model": model, **params}, "wav")
     path, rec = run_model(call, stage=STAGE, shot_id="tts", model=model, params=params,

@@ -202,6 +202,9 @@ def _post(url: str, *, timeout: float, **kwargs: Any) -> requests.Response:
         resp = requests.post(url, timeout=timeout, **kwargs)
     except (requests.Timeout, requests.ConnectionError) as exc:
         raise RetryableError(f"{type(exc).__name__}: {exc}") from exc
+    if resp.status_code == 429 and _is_daily_quota(resp.text):
+        raise FatalError(f"Daily quota exhausted (retrying won't help until it resets): "
+                         f"{resp.text[:300]}")
     if resp.status_code == 429 or resp.status_code >= 500:
         err = RetryableError(f"HTTP {resp.status_code}: {resp.text[:300]}")
         # Retry-After header, or Gemini's "retryDelay": "37s" in the error body.
@@ -214,6 +217,11 @@ def _post(url: str, *, timeout: float, **kwargs: Any) -> requests.Response:
     if resp.status_code >= 400:
         raise FatalError(f"HTTP {resp.status_code}: {resp.text[:500]}")
     return resp
+
+
+def _is_daily_quota(body: str) -> bool:
+    """Cloudflare Workers AI daily neuron limit (error code 4006)."""
+    return '"code":4006' in body.replace(" ", "") or "daily free allocation" in body
 
 
 def _backoff_seconds(attempt: int, exc: Exception) -> float:
@@ -318,13 +326,9 @@ def pcm_to_wav(pcm: bytes, rate: int, channels: int = 1, sampwidth: int = 2) -> 
     return buf.getvalue()
 
 
-def tts_prompt(style_instruction: str, text: str) -> str:
-    """Style instruction, blank line, then the line to speak."""
-    return f"{style_instruction.strip()}\n\n{text.strip()}" if style_instruction else text.strip()
-
-
 def gemini_tts(model: str, voice: str, prompt: str) -> bytes:
-    """One Gemini TTS call; returns a WAV file (the API returns raw 16-bit PCM)."""
+    """One Gemini TTS call; returns a WAV file (the API returns raw 16-bit PCM).
+    `prompt` is spoken verbatim: don't prepend English directions, they get voiced."""
     body = gemini_generate(model, {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
